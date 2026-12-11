@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>挂工时 · 截止时间计算器</title>
+<style>
+  :root{
+    --bg:#f6f7fb;
+    --card:#ffffff;
+    --ink:#1f2333;
+    --muted:#6b7280;
+    --line:#e5e7ef;
+    --accent:#4f46e5;
+    --accent-soft:#eef2ff;
+    --ok:#0f9d6e;
+    --ok-soft:#e8f8f1;
+    --warn:#b45309;
+    --warn-soft:#fff7e6;
+    --shadow:0 10px 30px rgba(31,35,51,.08);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100vh;
+    padding:32px 16px;
+  }
+  .wrap{max-width:760px;margin:0 auto;}
+  header{margin-bottom:22px;}
+  h1{font-size:26px;margin:0 0 8px;letter-spacing:-.4px;}
+  .sub{color:var(--muted);font-size:14px;margin:0;line-height:1.7;}
+  .badge{display:inline-block;background:var(--warn-soft);color:var(--warn);border:1px solid #f5d9a8;border-radius:999px;padding:3px 10px;font-size:12px;margin-left:8px;vertical-align:middle;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:24px;margin-bottom:18px;}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  label{display:block;font-size:13px;font-weight:600;color:#4b5563;margin-bottom:8px;}
+  input[type=date],input[type=time],input[type=number]{
+    width:100%;height:44px;border:1px solid var(--line);border-radius:10px;
+    padding:0 12px;font-size:16px;color:var(--ink);background:#fff;outline:none;
+    font-family:inherit;
+  }
+  input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);}
+  .presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
+  .preset{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 13px;font-size:13px;cursor:pointer;color:#4b5563;transition:.15s;}
+  .preset:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);}
+  .actions{display:flex;gap:10px;margin-top:22px;align-items:center;}
+  button.primary{
+    flex:1;height:46px;background:var(--accent);color:#fff;border:none;border-radius:10px;
+    font-size:15px;font-weight:600;cursor:pointer;transition:.15s;font-family:inherit;
+  }
+  button.primary:hover{background:#4338ca;}
+  button.ghost{height:46px;padding:0 18px;border:1px solid var(--line);background:#fff;border-radius:10px;cursor:pointer;color:#4b5563;font-size:14px;font-family:inherit;}
+  button.ghost:hover{border-color:var(--accent);color:var(--accent);}
+  .result{display:none;}
+  .result.show{display:block;}
+  .hero{background:var(--ok-soft);border:1px solid #bfe8d6;border-radius:14px;padding:20px 22px;display:flex;justify-content:space-between;align-items:center;gap:16px;}
+  .hero .label{font-size:13px;color:#0b7a56;font-weight:600;}
+  .hero .time{font-size:38px;font-weight:700;color:#0b6e4c;line-height:1.15;margin-top:4px;font-variant-numeric:tabular-nums;}
+  .hero .date{font-size:13px;color:#0b7a56;margin-top:4px;}
+  .hero .copy{border:1px solid #a9ddc8;background:#fff;color:#0b7a56;border-radius:9px;padding:9px 14px;cursor:pointer;font-size:13px;white-space:nowrap;font-family:inherit;}
+  .hero .copy:hover{background:#f0fbf6;}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px;}
+  .stat{background:#fafbfc;border:1px solid var(--line);border-radius:12px;padding:14px;}
+  .stat .k{font-size:12px;color:var(--muted);}
+  .stat .v{font-size:19px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums;}
+  .detail{margin-top:20px;}
+  .detail h2{font-size:14px;margin:0 0 12px;color:#4b5563;}
+  .seg{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;margin-bottom:8px;font-size:14px;}
+  .seg.work{background:var(--accent-soft);color:#3730a3;}
+  .seg.rest{background:var(--warn-soft);color:var(--warn);}
+  .seg .dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none;}
+  .seg .range{font-variant-numeric:tabular-nums;font-weight:600;}
+  .seg .note{margin-left:auto;font-size:13px;opacity:.85;}
+  .hint{display:none;margin-top:14px;background:var(--warn-soft);border:1px solid #f5d9a8;color:var(--warn);padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.6;}
+  .hint.show{display:block;}
+  .foot{text-align:center;color:#9ca3af;font-size:12px;margin-top:18px;line-height:1.7;}
+  @media (max-width:600px){
+    .grid{grid-template-columns:1fr;}
+    .stats{grid-template-columns:1fr;}
+    .hero{flex-direction:column;align-items:flex-start;}
+    .hero .time{font-size:32px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>挂工时 · 截止时间计算器<span class="badge">午休 11:40–12:30 不计</span></h1>
+    <p class="sub">输入开始时间和要挂的工时，自动跳过午休，算出实际截止时间。支持跨天、支持小数小时。</p>
+  </header>
+
+  <div class="card">
+    <div class="grid">
+      <div>
+        <label for="date">开始日期</label>
+        <input type="date" id="date">
+      </div>
+      <div>
+        <label for="time">开始时间</label>
+        <input type="time" id="time">
+      </div>
+    </div>
+
+    <div class="grid" style="margin-top:16px;">
+      <div>
+        <label for="hours">工时（小时，可填小数）</label>
+        <input type="number" id="hours" min="0" step="0.5" placeholder="例如 2 或 2.5" value="2">
+      </div>
+      <div>
+        <label for="mins">工时（分钟）</label>
+        <input type="number" id="mins" min="0" max="59" step="1" placeholder="例如 30" value="0">
+      </div>
+    </div>
+
+    <div class="presets" id="presets">
+      <button class="preset" data-h="0" data-m="30">30 分钟</button>
+      <button class="preset" data-h="1" data-m="0">1 小时</button>
+      <button class="preset" data-h="2" data-m="0">2 小时</button>
+      <button class="preset" data-h="3" data-m="30">3.5 小时</button>
+      <button class="preset" data-h="4" data-m="0">4 小时</button>
+      <button class="preset" data-h="8" data-m="0">8 小时</button>
+    </div>
+
+    <div class="actions">
+      <button class="primary" id="calc">计算截止时间</button>
+      <button class="ghost" id="now">填入当前时间</button>
+    </div>
+  </div>
+
+  <div class="card result" id="result">
+    <div class="hero">
+      <div>
+        <div class="label">截止时间</div>
+        <div class="time" id="endTime">--:--</div>
+        <div class="date" id="endDate"></div>
+      </div>
+      <button class="copy" id="copy">复制结果</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="k">有效工时</div><div class="v" id="statWork">--</div></div>
+      <div class="stat"><div class="k">午休扣除</div><div class="v" id="statBreak">--</div></div>
+      <div class="stat"><div class="k">实际经过</div><div class="v" id="statElapsed">--</div></div>
+    </div>
+
+    <div class="detail">
+      <h2>时间段明细</h2>
+      <div id="segments"></div>
+    </div>
+
+    <div class="hint" id="hint"></div>
+  </div>
+
+  <div class="foot">午休区间固定为每天 11:40 – 12:30（50 分钟）；若跨越多个午休会逐段扣除。</div>
+</div>
+
+<script>
+  const BREAK_START = 11 * 60 + 40; // 11:40
+  const BREAK_LEN   = 50;           // 12:30 - 11:40
+
+  const $ = id => document.getElementById(id);
+
+  function pad(n){ return String(n).padStart(2,'0'); }
+  function fmtTime(d){ return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function fmtDate(d){ return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
+  function addMinutes(d, m){ return new Date(d.getTime() + m * 60000); }
+  function startOfDay(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function minutesOfDay(d){ return d.getHours()*60 + d.getMinutes(); }
+  function dayDiff(a,b){ return Math.round((startOfDay(b)-startOfDay(a))/86400000); }
+  function dayLabel(n){ return n===0 ? '当天' : n===1 ? '次日' : n===2 ? '隔日' : '第'+(n+1)+'天'; }
+
+  function setNow(){
+    const n = new Date();
+    $('date').value = fmtDate(n);
+    $('time').value = pad(n.getHours()) + ':' + pad(n.getMinutes());
+  }
+
+  function compute(start, workMinutes){
+    let t = new Date(start.getTime());
+    let remaining = workMinutes;
+    let breakTotal = 0;
+    const segments = [];
+    let startedInBreak = false;
+    let guard = 0;
+
+    while (guard++ < 500) {
+      const mod = minutesOfDay(t);
+
+      // 落在午休内：先跳到 12:30
+      if (mod >= BREAK_START && mod < BREAK_START + BREAK_LEN) {
+        const jump = BREAK_START + BREAK_LEN - mod;
+        if (t.getTime() === start.getTime()) startedInBreak = true;
+        breakTotal += jump;
+        segments.push({start:new Date(t), end:addMinutes(t,jump), mins:jump, type:'rest'});
+        t = addMinutes(t, jump);
+        continue;
+      }
+
+      // 当天（或明天）的午休开始时刻
+      let nextBreak = addMinutes(startOfDay(t), BREAK_START);
+      if (t >= nextBreak) nextBreak = addMinutes(nextBreak, 1440);
+      const available = Math.round((nextBreak - t) / 60000);
+
+      if (remaining <= available) {
+        const end = addMinutes(t, remaining);
+        segments.push({start:new Date(t), end, mins:remaining, type:'work'});
+        return { end, segments, breakTotal, startedInBreak };
+      }
+
+      segments.push({start:new Date(t), end:nextBreak, mins:available, type:'work'});
+      remaining -= available;
+
+      const restEnd = addMinutes(nextBreak, BREAK_LEN);
+      breakTotal += BREAK_LEN;
+      segments.push({start:nextBreak, end:restEnd, mins:BREAK_LEN, type:'rest'});
+      t = restEnd;
+    }
+    throw new Error('计算次数过多');
+  }
+
+  function durText(m){
+    const h = Math.floor(m/60), mm = m%60;
+    if (h && mm) return h + ' 小时 ' + mm + ' 分钟';
+    if (h) return h + ' 小时';
+    return mm + ' 分钟';
+  }
+
+  function run(){
+    const d = $('date').value, t = $('time').value;
+    if (!d || !t){ alert('请填写开始日期和开始时间'); return; }
+    const [y,mo,da] = d.split('-').map(Number);
+    const [hh,mi] = t.split(':').map(Number);
+    const start = new Date(y, mo-1, da, hh, mi, 0, 0);
+
+    let h = parseFloat($('hours').value || '0');
+    let m = parseInt($('mins').value || '0', 10);
+    if (!isFinite(h) || h < 0 || isNaN(m) || m < 0){ alert('工时请填写非负数字'); return; }
+    // 支持小数小时自动换算：2.5 -> 2h30m
+    const wholeH = Math.floor(h);
+    const extraM = Math.round((h - wholeH) * 60);
+    let workMinutes = Math.round((wholeH * 60 + extraM) + m);
+    if (workMinutes <= 0){ alert('工时需要大于 0'); return; }
+
+    const r = compute(start, workMinutes);
+
+    $('endTime').textContent = fmtTime(r.end);
+    const diff = dayDiff(start, r.end);
+    $('endDate').textContent = fmtDate(r.end) + ' · ' + dayLabel(diff);
+
+    $('statWork').textContent = durText(workMinutes);
+    $('statBreak').textContent = r.breakTotal ? durText(r.breakTotal) : '0 分钟';
+    $('statElapsed').textContent = durText(Math.round((r.end - start)/60000));
+
+    const box = $('segments');
+    box.innerHTML = '';
+    r.segments.forEach(s => {
+      const div = document.createElement('div');
+      div.className = 'seg ' + (s.type === 'work' ? 'work' : 'rest');
+      const crossDay = dayDiff(start, s.start);
+      const dayTag = crossDay ? ' (' + dayLabel(crossDay) + ')' : '';
+      div.innerHTML = '<span class="dot"></span>' +
+        '<span class="range">' + fmtTime(s.start) + ' – ' + fmtTime(s.end) + dayTag + '</span>' +
+        '<span class="note">' + (s.type === 'work' ? '计工时 ' + durText(s.mins) : '午休 ' + durText(s.mins) + '，不计') + '</span>';
+      box.appendChild(div);
+    });
+
+    const hint = $('hint');
+    if (r.startedInBreak) {
+      hint.textContent = '提示：开始时间落在午休区间内，工时实际从 12:30 开始计算。';
+      hint.classList.add('show');
+    } else {
+      hint.classList.remove('show');
+    }
+
+    $('result').classList.add('show');
+    $('result').scrollIntoView({behavior:'smooth', block:'nearest'});
+  }
+
+  $('calc').addEventListener('click', run);
+  $('now').addEventListener('click', setNow);
+  $('presets').addEventListener('click', e => {
+    const b = e.target.closest('.preset');
+    if (!b) return;
+    $('hours').value = b.dataset.h;
+    $('mins').value = b.dataset.m;
+  });
+  ['date','time','hours','mins'].forEach(id => {
+    $(id).addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
+  });
+  $('copy').addEventListener('click', async () => {
+    const text = '挂工时：' + fmtDate(strToDate($('date').value)) + ' ' + $('time').value +
+      ' 起，' + $('hours').value + ' 小时 ' + ($('mins').value||0) + ' 分钟，截止 ' +
+      $('endDate').textContent.split(' · ')[0] + ' ' + $('endTime').textContent + '（已扣除午休）';
+    try {
+      await navigator.clipboard.writeText(text);
+      $('copy').textContent = '已复制 ✓';
+      setTimeout(() => $('copy').textContent = '复制结果', 1600);
+    } catch(_) {
+      prompt('手动复制：', text);
+    }
+  });
+  function strToDate(s){ const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d); }
+
+  setNow();
+</script>
+</body>
+</html>
