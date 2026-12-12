@@ -75,12 +75,31 @@
   .seg .note{margin-left:auto;font-size:13px;opacity:.85;}
   .hint{display:none;margin-top:14px;background:var(--warn-soft);border:1px solid #f5d9a8;color:var(--warn);padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.6;}
   .hint.show{display:block;}
+  /* 历史记录 */
+  .history-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+  .history-head h2{font-size:14px;margin:0;color:#4b5563;}
+  .count{display:inline-block;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:1px 8px;font-size:12px;margin-left:6px;font-weight:600;}
+  button.small{height:32px;padding:0 12px;font-size:12px;}
+  button.small:disabled{opacity:.45;cursor:not-allowed;}
+  .hist-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;background:#fafbfc;}
+  .hist-main{flex:1;min-width:0;}
+  .hist-line{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);}
+  .hist-line .arrow{color:var(--muted);margin:0 6px;font-weight:400;}
+  .hist-meta{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.6;}
+  .hist-meta span{margin-right:12px;white-space:nowrap;}
+  .hist-ops{display:flex;gap:6px;flex:none;}
+  .hist-ops button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 9px;font-size:12px;cursor:pointer;color:#4b5563;font-family:inherit;transition:.15s;white-space:nowrap;}
+  .hist-ops button:hover{border-color:var(--accent);color:var(--accent);}
+  .hist-ops button.del:hover{border-color:#dc2626;color:#dc2626;}
+  .empty{text-align:center;color:#9ca3af;font-size:13px;padding:24px 0;}
   .foot{text-align:center;color:#9ca3af;font-size:12px;margin-top:18px;line-height:1.7;}
   @media (max-width:600px){
     .grid{grid-template-columns:1fr;}
     .stats{grid-template-columns:1fr;}
     .hero{flex-direction:column;align-items:flex-start;}
     .hero .time{font-size:32px;}
+    .hist-item{flex-direction:column;align-items:stretch;gap:10px;}
+    .hist-ops{justify-content:flex-end;}
   }
 </style>
 </head>
@@ -153,7 +172,15 @@
     <div class="hint" id="hint"></div>
   </div>
 
-  <div class="foot">午休区间固定为每天 11:40 – 12:30（50 分钟）；若跨越多个午休会逐段扣除。</div>
+  <div class="card" id="historyCard">
+    <div class="history-head">
+      <h2>历史记录 <span class="count" id="historyCount">0</span></h2>
+      <button class="ghost small" id="clearHistory">清空全部</button>
+    </div>
+    <div id="historyList"></div>
+  </div>
+
+  <div class="foot">午休区间固定为每天 11:40 – 12:30（50 分钟）；若跨越多个午休会逐段扣除。历史记录仅保存在本机浏览器中。</div>
 </div>
 
 <script>
@@ -170,6 +197,64 @@
   function minutesOfDay(d){ return d.getHours()*60 + d.getMinutes(); }
   function dayDiff(a,b){ return Math.round((startOfDay(b)-startOfDay(a))/86400000); }
   function dayLabel(n){ return n===0 ? '当天' : n===1 ? '次日' : n===2 ? '隔日' : '第'+(n+1)+'天'; }
+
+  // ===== 历史记录（保存在浏览器本地 localStorage） =====
+  const HISTORY_KEY = 'worktime-history';
+  const MAX_HISTORY = 200;
+
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => (
+      {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]
+    ));
+  }
+  function loadHistory(){
+    try {
+      const v = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      return Array.isArray(v) ? v : [];
+    } catch(_) { return []; }
+  }
+  function saveHistory(list){
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list)); } catch(_) {}
+  }
+  function addHistory(rec){
+    const list = loadHistory();
+    list.unshift(rec);
+    if (list.length > MAX_HISTORY) list.length = MAX_HISTORY;
+    saveHistory(list);
+    renderHistory();
+  }
+  function renderHistory(){
+    const list = loadHistory();
+    $('historyCount').textContent = list.length;
+    $('clearHistory').disabled = list.length === 0;
+    const box = $('historyList');
+    box.innerHTML = '';
+    if (!list.length){
+      box.innerHTML = '<div class="empty">还没有记录，先算一次试试～</div>';
+      return;
+    }
+    list.forEach(r => {
+      const dt = r.createdAt ? new Date(r.createdAt) : null;
+      const at = (dt && !isNaN(dt)) ? (pad(dt.getMonth()+1) + '-' + pad(dt.getDate()) + ' ' + pad(dt.getHours()) + ':' + pad(dt.getMinutes())) : '';
+      const div = document.createElement('div');
+      div.className = 'hist-item';
+      div.innerHTML =
+        '<div class="hist-main">' +
+          '<div class="hist-line">' + esc(r.start) + ' <span class="arrow">→</span> ' + esc(r.end) + '</div>' +
+          '<div class="hist-meta">' +
+            '<span>工时 ' + esc(r.hours) + ' 小时 ' + esc(r.mins || '0') + ' 分钟</span>' +
+            '<span>午休扣 ' + esc(r.breakText) + '</span>' +
+            (at ? '<span>记于 ' + esc(at) + '</span>' : '') +
+          '</div>' +
+        '</div>' +
+        '<div class="hist-ops">' +
+          '<button data-act="fill" data-id="' + esc(r.id) + '">回填</button>' +
+          '<button data-act="copy" data-id="' + esc(r.id) + '">复制</button>' +
+          '<button class="del" data-act="del" data-id="' + esc(r.id) + '">删除</button>' +
+        '</div>';
+      box.appendChild(div);
+    });
+  }
 
   function setNow(){
     const n = new Date();
@@ -244,6 +329,15 @@
     if (workMinutes <= 0){ alert('工时需要大于 0'); return; }
 
     const r = compute(start, workMinutes);
+    addHistory({
+      id: Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+      start: d + ' ' + t,
+      hours: $('hours').value,
+      mins: $('mins').value || '0',
+      end: fmtDate(r.end) + ' ' + fmtTime(r.end),
+      breakText: r.breakTotal ? durText(r.breakTotal) : '0 分钟',
+      createdAt: new Date().toISOString()
+    });
 
     $('endTime').textContent = fmtTime(r.end);
     const diff = dayDiff(start, r.end);
@@ -279,6 +373,41 @@
   }
 
   $('calc').addEventListener('click', run);
+  $('clearHistory').addEventListener('click', () => {
+    if (!confirm('确定清空全部历史记录？')) return;
+    saveHistory([]);
+    renderHistory();
+  });
+  $('historyList').addEventListener('click', e => {
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    const list = loadHistory();
+    const idx = list.findIndex(x => x.id === b.dataset.id);
+    if (idx < 0) return;
+    const rec = list[idx];
+    const act = b.dataset.act;
+    if (act === 'del') {
+      list.splice(idx, 1);
+      saveHistory(list);
+      renderHistory();
+    } else if (act === 'fill') {
+      const parts = String(rec.start || '').split(' ');
+      if (parts[0]) $('date').value = parts[0];
+      if (parts[1]) $('time').value = parts[1];
+      $('hours').value = rec.hours;
+      $('mins').value = rec.mins || '0';
+      window.scrollTo({top: 0, behavior: 'smooth'});
+    } else if (act === 'copy') {
+      const text = '挂工时：' + rec.start + ' 起，' + rec.hours + ' 小时 ' + (rec.mins || 0) + ' 分钟，截止 ' + rec.end + '（已扣除午休）';
+      const old = b.textContent;
+      const done = () => { b.textContent = '已复制'; setTimeout(() => b.textContent = old, 1400); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => prompt('手动复制：', text));
+      } else {
+        prompt('手动复制：', text);
+      }
+    }
+  });
   $('now').addEventListener('click', setNow);
   $('presets').addEventListener('click', e => {
     const b = e.target.closest('.preset');
@@ -304,6 +433,7 @@
   function strToDate(s){ const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d); }
 
   setNow();
+  renderHistory();
 </script>
 </body>
 </html>
