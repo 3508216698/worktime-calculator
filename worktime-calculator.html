@@ -61,6 +61,9 @@
   .hero .date{font-size:13px;color:#0b7a56;margin-top:4px;}
   .hero .copy{border:1px solid #a9ddc8;background:#fff;color:#0b7a56;border-radius:9px;padding:9px 14px;cursor:pointer;font-size:13px;white-space:nowrap;font-family:inherit;}
   .hero .copy:hover{background:#f0fbf6;}
+  .result.stale .hero{opacity:.6;}
+  .stale-hint{display:none;margin-top:12px;background:var(--warn-soft);border:1px solid #f5d9a8;color:var(--warn);padding:9px 12px;border-radius:10px;font-size:13px;line-height:1.6;}
+  .stale-hint.show{display:block;}
   .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px;}
   .stat{background:#fafbfc;border:1px solid var(--line);border-radius:12px;padding:14px;}
   .stat .k{font-size:12px;color:var(--muted);}
@@ -148,7 +151,7 @@
     </div>
   </div>
 
-  <div class="card result" id="result">
+  <div class="card result" id="result" aria-live="polite">
     <div class="hero">
       <div>
         <div class="label">截止时间</div>
@@ -157,6 +160,8 @@
       </div>
       <button class="copy" id="copy">复制结果</button>
     </div>
+
+    <div class="stale-hint" id="staleHint">输入已更改，以下为上次计算结果，请点击「计算截止时间」更新。</div>
 
     <div class="stats">
       <div class="stat"><div class="k">有效工时</div><div class="v" id="statWork">--</div></div>
@@ -186,41 +191,112 @@
 <script>
   const BREAK_START = 11 * 60 + 40; // 11:40
   const BREAK_LEN   = 60;           // 12:40 - 11:40
+  const MAX_WORK_MINUTES = 1440 * 365;
 
   const $ = id => document.getElementById(id);
+  let lastRun = null;
 
   function pad(n){ return String(n).padStart(2,'0'); }
   function fmtTime(d){ return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
   function fmtDate(d){ return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
-  function addMinutes(d, m){ return new Date(d.getTime() + m * 60000); }
-  function startOfDay(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
-  function minutesOfDay(d){ return d.getHours()*60 + d.getMinutes(); }
-  function dayDiff(a,b){ return Math.round((startOfDay(b)-startOfDay(a))/86400000); }
   function dayLabel(n){ return n===0 ? '当天' : n===1 ? '次日' : n===2 ? '隔日' : '第'+(n+1)+'天'; }
+  function durText(m){
+    const h = Math.floor(m/60), mm = m%60;
+    if (h && mm) return h + ' 小时 ' + mm + ' 分钟';
+    if (h) return h + ' 小时';
+    return mm + ' 分钟';
+  }
 
-  // ===== 历史记录（保存在浏览器本地 localStorage） =====
-  const HISTORY_KEY = 'worktime-history';
-  const MAX_HISTORY = 200;
+  // 全程使用「民用分钟」（日历日序号 * 1440 + 当日分钟），避免夏令时导致的绝对毫秒偏差
+  function dayOf(y, m, d){ return Math.floor(Date.UTC(y, m - 1, d) / 86400000); }
+  function civilOf(d){
+    return dayOf(d.getFullYear(), d.getMonth() + 1, d.getDate()) * 1440 + d.getHours() * 60 + d.getMinutes();
+  }
+  function civilToDate(total){
+    const day = Math.floor(total / 1440);
+    const min = total - day * 1440;
+    const base = new Date(day * 86400000);
+    return new Date(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate(), Math.floor(min / 60), min % 60, 0, 0);
+  }
+  function dayDiff(a, b){ return Math.floor(civilOf(b) / 1440) - Math.floor(civilOf(a) / 1440); }
 
   function esc(s){
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => (
       {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]
     ));
   }
+  function copyText(text, done){
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => prompt('手动复制：', text));
+    } else {
+      prompt('手动复制：', text);
+    }
+  }
+  function markStale(){
+    if (!lastRun) return;
+    $('result').classList.add('stale');
+    $('staleHint').classList.add('show');
+  }
+  function clearStale(){
+    $('result').classList.remove('stale');
+    $('staleHint').classList.remove('show');
+  }
+
+  // ===== 历史记录（保存在浏览器本地 localStorage） =====
+  const HISTORY_KEY = 'worktime-history';
+  const MAX_HISTORY = 200;
+
   function loadHistory(){
     try {
       const v = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
-      return Array.isArray(v) ? v : [];
+      if (!Array.isArray(v)) return [];
+      return v.filter(x => x && typeof x === 'object' && !Array.isArray(x)).map(x => ({
+        id: String(x.id == null ? '' : x.id),
+        start: String(x.start == null ? '' : x.start),
+        end: String(x.end == null ? '' : x.end),
+        hours: String(x.hours == null ? '0' : x.hours),
+        mins: String(x.mins == null ? '0' : x.mins),
+        workText: typeof x.workText === 'string' ? x.workText : '',
+        breakText: String(x.breakText == null ? '0 分钟' : x.breakText),
+        createdAt: typeof x.createdAt === 'string' ? x.createdAt : ''
+      }));
     } catch(_) { return []; }
   }
   function saveHistory(list){
-    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list)); } catch(_) {}
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list)); return true; }
+    catch(_) { return false; }
+  }
+  function parseWork(hRaw, mRaw){
+    const hStr = String(hRaw == null ? '' : hRaw).trim();
+    const mStr = String(mRaw == null ? '' : mRaw).trim();
+    const h = hStr === '' ? 0 : Number(hStr);
+    const m = mStr === '' ? 0 : Number(mStr);
+    if (!Number.isFinite(h) || h < 0 || !Number.isInteger(m) || m < 0 || m > 59) return null;
+    const wholeH = Math.floor(h);
+    const extraM = Math.round((h - wholeH) * 60);
+    const total = Math.round(wholeH * 60 + extraM + m);
+    if (total <= 0 || total > MAX_WORK_MINUTES) return null;
+    return total;
+  }
+  function workTextOf(r){
+    if (r.workText) return r.workText;
+    const wm = parseWork(r.hours, r.mins);
+    return wm != null ? durText(wm) : (r.hours || '0') + ' 小时 ' + (r.mins || '0') + ' 分钟';
   }
   function addHistory(rec){
     const list = loadHistory();
+    const last = list[0];
+    if (last && last.start === rec.start && last.end === rec.end &&
+        last.hours === rec.hours && last.mins === rec.mins) {
+      const age = Date.now() - Date.parse(last.createdAt || '');
+      if (Number.isFinite(age) && age >= 0 && age < 3000) {
+        renderHistory();
+        return;
+      }
+    }
     list.unshift(rec);
     if (list.length > MAX_HISTORY) list.length = MAX_HISTORY;
-    saveHistory(list);
+    if (!saveHistory(list)) alert('浏览器本地存储不可用，本次历史记录未能保存');
     renderHistory();
   }
   function renderHistory(){
@@ -235,14 +311,14 @@
     }
     list.forEach(r => {
       const dt = r.createdAt ? new Date(r.createdAt) : null;
-      const at = (dt && !isNaN(dt)) ? (pad(dt.getMonth()+1) + '-' + pad(dt.getDate()) + ' ' + pad(dt.getHours()) + ':' + pad(dt.getMinutes())) : '';
+      const at = (dt && !isNaN(dt.getTime())) ? (pad(dt.getMonth()+1) + '-' + pad(dt.getDate()) + ' ' + pad(dt.getHours()) + ':' + pad(dt.getMinutes())) : '';
       const div = document.createElement('div');
       div.className = 'hist-item';
       div.innerHTML =
         '<div class="hist-main">' +
           '<div class="hist-line">' + esc(r.start) + ' <span class="arrow">→</span> ' + esc(r.end) + '</div>' +
           '<div class="hist-meta">' +
-            '<span>工时 ' + esc(r.hours) + ' 小时 ' + esc(r.mins || '0') + ' 分钟</span>' +
+            '<span>工时 ' + esc(workTextOf(r)) + '</span>' +
             '<span>午休扣 ' + esc(r.breakText) + '</span>' +
             (at ? '<span>记于 ' + esc(at) + '</span>' : '') +
           '</div>' +
@@ -260,92 +336,98 @@
     const n = new Date();
     $('date').value = fmtDate(n);
     $('time').value = pad(n.getHours()) + ':' + pad(n.getMinutes());
+    markStale();
+  }
+
+  function parseStart(d, t){
+    if (!d || !t) return null;
+    const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+    const tm = /^(\d{2}):(\d{2})$/.exec(t);
+    if (!dm || !tm) return null;
+    const y = Number(dm[1]), mo = Number(dm[2]), da = Number(dm[3]);
+    const hh = Number(tm[1]), mi = Number(tm[2]);
+    if (mo < 1 || mo > 12 || da < 1 || da > 31 || hh > 23 || mi > 59) return null;
+    const start = new Date(y, mo - 1, da, hh, mi, 0, 0);
+    if (start.getFullYear() !== y || start.getMonth() !== mo - 1 || start.getDate() !== da ||
+        start.getHours() !== hh || start.getMinutes() !== mi) return null;
+    return start;
   }
 
   function compute(start, workMinutes){
-    let t = new Date(start.getTime());
+    let cur = civilOf(start);
     let remaining = workMinutes;
     let breakTotal = 0;
     const segments = [];
-    let startedInBreak = false;
+    const startMod = ((cur % 1440) + 1440) % 1440;
+    const startedInBreak = startMod >= BREAK_START && startMod < BREAK_START + BREAK_LEN;
     let guard = 0;
 
-    while (guard++ < 500) {
-      const mod = minutesOfDay(t);
-
+    while (remaining > 0) {
+      if (++guard > 5000) throw new Error('计算次数过多');
+      const mod = ((cur % 1440) + 1440) % 1440;
       // 落在午休内：先跳到 12:40
       if (mod >= BREAK_START && mod < BREAK_START + BREAK_LEN) {
         const jump = BREAK_START + BREAK_LEN - mod;
-        if (t.getTime() === start.getTime()) startedInBreak = true;
+        segments.push({start:civilToDate(cur), end:civilToDate(cur + jump), mins:jump, type:'rest'});
         breakTotal += jump;
-        segments.push({start:new Date(t), end:addMinutes(t,jump), mins:jump, type:'rest'});
-        t = addMinutes(t, jump);
+        cur += jump;
         continue;
       }
-
-      // 当天（或明天）的午休开始时刻
-      let nextBreak = addMinutes(startOfDay(t), BREAK_START);
-      if (t >= nextBreak) nextBreak = addMinutes(nextBreak, 1440);
-      const available = Math.round((nextBreak - t) / 60000);
-
-      if (remaining <= available) {
-        const end = addMinutes(t, remaining);
-        segments.push({start:new Date(t), end, mins:remaining, type:'work'});
-        return { end, segments, breakTotal, startedInBreak };
+      const dayStart = Math.floor(cur / 1440) * 1440;
+      let nextBreak = dayStart + BREAK_START;
+      if (cur >= nextBreak) nextBreak += 1440;
+      const take = Math.min(remaining, nextBreak - cur);
+      segments.push({start:civilToDate(cur), end:civilToDate(cur + take), mins:take, type:'work'});
+      remaining -= take;
+      cur += take;
+      if (remaining > 0) {
+        const restEnd = nextBreak + BREAK_LEN;
+        breakTotal += BREAK_LEN;
+        segments.push({start:civilToDate(nextBreak), end:civilToDate(restEnd), mins:BREAK_LEN, type:'rest'});
+        cur = restEnd;
       }
-
-      segments.push({start:new Date(t), end:nextBreak, mins:available, type:'work'});
-      remaining -= available;
-
-      const restEnd = addMinutes(nextBreak, BREAK_LEN);
-      breakTotal += BREAK_LEN;
-      segments.push({start:nextBreak, end:restEnd, mins:BREAK_LEN, type:'rest'});
-      t = restEnd;
     }
-    throw new Error('计算次数过多');
-  }
-
-  function durText(m){
-    const h = Math.floor(m/60), mm = m%60;
-    if (h && mm) return h + ' 小时 ' + mm + ' 分钟';
-    if (h) return h + ' 小时';
-    return mm + ' 分钟';
+    return { end: civilToDate(cur), segments, breakTotal, startedInBreak };
   }
 
   function run(){
     const d = $('date').value, t = $('time').value;
-    if (!d || !t){ alert('请填写开始日期和开始时间'); return; }
-    const [y,mo,da] = d.split('-').map(Number);
-    const [hh,mi] = t.split(':').map(Number);
-    const start = new Date(y, mo-1, da, hh, mi, 0, 0);
+    const start = parseStart(d, t);
+    if (!start){ alert('请填写有效的开始日期和开始时间'); return; }
 
-    let h = parseFloat($('hours').value || '0');
-    let m = parseInt($('mins').value || '0', 10);
-    if (!isFinite(h) || h < 0 || isNaN(m) || m < 0){ alert('工时请填写非负数字'); return; }
-    // 支持小数小时自动换算：2.5 -> 2h30m
-    const wholeH = Math.floor(h);
-    const extraM = Math.round((h - wholeH) * 60);
-    let workMinutes = Math.round((wholeH * 60 + extraM) + m);
-    if (workMinutes <= 0){ alert('工时需要大于 0'); return; }
+    const hRaw = $('hours').value, mRaw = $('mins').value;
+    const workMinutes = parseWork(hRaw, mRaw);
+    if (workMinutes == null){ alert('工时请填写非负数字，分钟请填写 0–59 的整数，且总工时不超过 ' + (MAX_WORK_MINUTES / 60) + ' 小时'); return; }
 
-    const r = compute(start, workMinutes);
+    let r;
+    try { r = compute(start, workMinutes); }
+    catch(err){ alert('计算失败：' + err.message); return; }
+
+    const breakText = r.breakTotal ? durText(r.breakTotal) : '0 分钟';
+    const startText = d + ' ' + t;
+    const endText = fmtDate(r.end) + ' ' + fmtTime(r.end);
+    const workText = durText(workMinutes);
+
     addHistory({
       id: Date.now() + '-' + Math.random().toString(36).slice(2, 8),
-      start: d + ' ' + t,
-      hours: $('hours').value,
-      mins: $('mins').value || '0',
-      end: fmtDate(r.end) + ' ' + fmtTime(r.end),
-      breakText: r.breakTotal ? durText(r.breakTotal) : '0 分钟',
+      start: startText,
+      hours: String(hRaw == null ? '' : hRaw),
+      mins: String(mRaw == null ? '' : mRaw),
+      workText: workText,
+      end: endText,
+      breakText: breakText,
       createdAt: new Date().toISOString()
     });
+
+    lastRun = { startText, endText, workText, breakText };
 
     $('endTime').textContent = fmtTime(r.end);
     const diff = dayDiff(start, r.end);
     $('endDate').textContent = fmtDate(r.end) + ' · ' + dayLabel(diff);
 
-    $('statWork').textContent = durText(workMinutes);
-    $('statBreak').textContent = r.breakTotal ? durText(r.breakTotal) : '0 分钟';
-    $('statElapsed').textContent = durText(Math.round((r.end - start)/60000));
+    $('statWork').textContent = workText;
+    $('statBreak').textContent = breakText;
+    $('statElapsed').textContent = durText(civilOf(r.end) - civilOf(start));
 
     const box = $('segments');
     box.innerHTML = '';
@@ -368,6 +450,7 @@
       hint.classList.remove('show');
     }
 
+    clearStale();
     $('result').classList.add('show');
     $('result').scrollIntoView({behavior:'smooth', block:'nearest'});
   }
@@ -375,7 +458,7 @@
   $('calc').addEventListener('click', run);
   $('clearHistory').addEventListener('click', () => {
     if (!confirm('确定清空全部历史记录？')) return;
-    saveHistory([]);
+    if (!saveHistory([])) alert('浏览器本地存储不可用，清空未生效');
     renderHistory();
   });
   $('historyList').addEventListener('click', e => {
@@ -388,7 +471,7 @@
     const act = b.dataset.act;
     if (act === 'del') {
       list.splice(idx, 1);
-      saveHistory(list);
+      if (!saveHistory(list)) alert('浏览器本地存储不可用，删除未保存');
       renderHistory();
     } else if (act === 'fill') {
       const parts = String(rec.start || '').split(' ');
@@ -396,16 +479,12 @@
       if (parts[1]) $('time').value = parts[1];
       $('hours').value = rec.hours;
       $('mins').value = rec.mins || '0';
+      markStale();
       window.scrollTo({top: 0, behavior: 'smooth'});
     } else if (act === 'copy') {
-      const text = '挂工时：' + rec.start + ' 起，' + rec.hours + ' 小时 ' + (rec.mins || 0) + ' 分钟，截止 ' + rec.end + '（已扣除午休）';
+      const text = '挂工时：' + rec.start + ' 起，' + workTextOf(rec) + '，截止 ' + rec.end + '（已扣除午休）';
       const old = b.textContent;
-      const done = () => { b.textContent = '已复制'; setTimeout(() => b.textContent = old, 1400); };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(done).catch(() => prompt('手动复制：', text));
-      } else {
-        prompt('手动复制：', text);
-      }
+      copyText(text, () => { b.textContent = '已复制'; setTimeout(() => b.textContent = old, 1400); });
     }
   });
   $('now').addEventListener('click', setNow);
@@ -414,23 +493,21 @@
     if (!b) return;
     $('hours').value = b.dataset.h;
     $('mins').value = b.dataset.m;
+    markStale();
   });
   ['date','time','hours','mins'].forEach(id => {
+    $(id).addEventListener('input', markStale);
     $(id).addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
   });
-  $('copy').addEventListener('click', async () => {
-    const text = '挂工时：' + fmtDate(strToDate($('date').value)) + ' ' + $('time').value +
-      ' 起，' + $('hours').value + ' 小时 ' + ($('mins').value||0) + ' 分钟，截止 ' +
-      $('endDate').textContent.split(' · ')[0] + ' ' + $('endTime').textContent + '（已扣除午休）';
-    try {
-      await navigator.clipboard.writeText(text);
+  $('copy').addEventListener('click', () => {
+    if (!lastRun){ alert('请先计算截止时间'); return; }
+    const text = '挂工时：' + lastRun.startText + ' 起，' + lastRun.workText +
+      '，截止 ' + lastRun.endText + '（已扣除午休）';
+    copyText(text, () => {
       $('copy').textContent = '已复制 ✓';
-      setTimeout(() => $('copy').textContent = '复制结果', 1600);
-    } catch(_) {
-      prompt('手动复制：', text);
-    }
+      setTimeout(() => { $('copy').textContent = '复制结果'; }, 1600);
+    });
   });
-  function strToDate(s){ const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d); }
 
   setNow();
   renderHistory();
