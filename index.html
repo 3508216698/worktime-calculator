@@ -6,202 +6,527 @@
 <title>挂工时 · 截止时间计算器</title>
 <style>
   :root{
-    --bg:#f6f7fb;
-    --card:#ffffff;
-    --ink:#1f2333;
-    --muted:#6b7280;
-    --line:#e5e7ef;
-    --accent:#4f46e5;
-    --accent-soft:#eef2ff;
-    --ok:#0f9d6e;
-    --ok-soft:#e8f8f1;
-    --warn:#b45309;
-    --warn-soft:#fff7e6;
-    --shadow:0 10px 30px rgba(31,35,51,.08);
+    --bg:#f4f5f9;
+    --surface:#ffffff;
+    --surface-soft:#f8f9fc;
+    --ink:#1b2035;
+    --ink-2:#4b556b;
+    --muted:#8790a6;
+    --line:#e6e9f2;
+    --line-strong:#d5dae8;
+    --primary:#4f46e5;
+    --primary-soft:#eef0ff;
+    --teal:#0b6e4c;
+    --teal-line:#c3e8d8;
+    --amber:#a16207;
+    --amber-soft:#fff6e8;
+    --amber-line:#f6ddb6;
+    --danger:#dc2626;
+    --shadow-sm:0 2px 8px rgba(27,32,53,.04);
+    --shadow-md:0 14px 36px rgba(27,32,53,.07);
+    --shadow-lg:0 22px 50px rgba(27,32,53,.14);
+    --radius-lg:20px;
+    --radius-md:12px;
   }
   *{box-sizing:border-box;}
   body{
     margin:0;
-    background:var(--bg);
-    color:var(--ink);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
     min-height:100vh;
-    padding:32px 16px;
+    color:var(--ink);
+    background:
+      radial-gradient(1100px 560px at 8% -12%, #e9ecff 0%, transparent 58%),
+      radial-gradient(900px 520px at 100% -6%, #e4f6ef 0%, transparent 52%),
+      var(--bg);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
   }
-  .wrap{max-width:760px;margin:0 auto;}
-  header{margin-bottom:22px;}
-  h1{font-size:26px;margin:0 0 8px;letter-spacing:-.4px;}
-  .sub{color:var(--muted);font-size:14px;margin:0;line-height:1.7;}
-  .badge{display:inline-block;background:var(--warn-soft);color:var(--warn);border:1px solid #f5d9a8;border-radius:999px;padding:3px 10px;font-size:12px;margin-left:8px;vertical-align:middle;}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:24px;margin-bottom:18px;}
-  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
-  label{display:block;font-size:13px;font-weight:600;color:#4b5563;margin-bottom:8px;}
-  input[type=date],input[type=time],input[type=number]{
-    width:100%;height:44px;border:1px solid var(--line);border-radius:10px;
-    padding:0 12px;font-size:16px;color:var(--ink);background:#fff;outline:none;
-    font-family:inherit;
+  button,input{font-family:inherit;}
+  button{cursor:pointer;}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--primary);outline-offset:2px;}
+  .app{max-width:1180px;margin:0 auto;padding:34px 24px 52px;}
+
+  /* 顶部品牌栏 */
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:24px;}
+  .brand{display:flex;align-items:center;gap:14px;}
+  .brand-mark{
+    width:46px;height:46px;border-radius:14px;flex:none;
+    background:linear-gradient(135deg,#5b52ef,#4338ca);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 8px 20px rgba(79,70,229,.28);
+    color:#fff;
   }
-  input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);}
-  .presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
-  .preset{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 13px;font-size:13px;cursor:pointer;color:#4b5563;transition:.15s;}
-  .preset:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);}
-  .actions{display:flex;gap:10px;margin-top:22px;align-items:center;}
-  button.primary{
-    flex:1;height:46px;background:var(--accent);color:#fff;border:none;border-radius:10px;
-    font-size:15px;font-weight:600;cursor:pointer;transition:.15s;font-family:inherit;
+  .brand h1{font-size:23px;margin:0 0 4px;letter-spacing:-.5px;font-weight:700;}
+  .tagline{margin:0;font-size:13px;color:var(--ink-2);}
+  .topbar-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;}
+  .break-chip{
+    display:inline-flex;align-items:center;gap:7px;
+    background:var(--amber-soft);color:var(--amber);
+    border:1px solid var(--amber-line);border-radius:999px;
+    padding:7px 13px;font-size:12px;font-weight:600;
   }
-  button.primary:hover{background:#4338ca;}
-  button.ghost{height:46px;padding:0 18px;border:1px solid var(--line);background:#fff;border-radius:10px;cursor:pointer;color:#4b5563;font-size:14px;font-family:inherit;}
-  button.ghost:hover{border-color:var(--accent);color:var(--accent);}
-  .result{display:none;}
-  .result.show{display:block;}
-  .hero{background:var(--ok-soft);border:1px solid #bfe8d6;border-radius:14px;padding:20px 22px;display:flex;justify-content:space-between;align-items:center;gap:16px;}
-  .hero .label{font-size:13px;color:#0b7a56;font-weight:600;}
-  .hero .time{font-size:38px;font-weight:700;color:#0b6e4c;line-height:1.15;margin-top:4px;font-variant-numeric:tabular-nums;}
-  .hero .date{font-size:13px;color:#0b7a56;margin-top:4px;}
-  .hero .copy{border:1px solid #a9ddc8;background:#fff;color:#0b7a56;border-radius:9px;padding:9px 14px;cursor:pointer;font-size:13px;white-space:nowrap;font-family:inherit;}
-  .hero .copy:hover{background:#f0fbf6;}
-  .result.stale .hero{opacity:.6;}
-  .stale-hint{display:none;margin-top:12px;background:var(--warn-soft);border:1px solid #f5d9a8;color:var(--warn);padding:9px 12px;border-radius:10px;font-size:13px;line-height:1.6;}
-  .stale-hint.show{display:block;}
-  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px;}
-  .stat{background:#fafbfc;border:1px solid var(--line);border-radius:12px;padding:14px;}
-  .stat .k{font-size:12px;color:var(--muted);}
-  .stat .v{font-size:19px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums;}
-  .detail{margin-top:20px;}
-  .detail h2{font-size:14px;margin:0 0 12px;color:#4b5563;}
-  .seg{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;margin-bottom:8px;font-size:14px;}
-  .seg.work{background:var(--accent-soft);color:#3730a3;}
-  .seg.rest{background:var(--warn-soft);color:var(--warn);}
+  .break-chip .dot{width:7px;height:7px;border-radius:50%;background:#e09b2d;flex:none;}
+  .icon-btn{
+    width:38px;height:38px;border-radius:11px;border:1px solid var(--line-strong);
+    background:var(--surface);color:var(--ink-2);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:var(--shadow-sm);transition:.18s;
+  }
+  .icon-btn:hover,.icon-btn[aria-expanded="true"]{border-color:var(--primary);color:var(--primary);background:var(--primary-soft);}
+
+  /* 午休设置抽屉 */
+  .settings{
+    overflow:hidden;max-height:0;opacity:0;
+    transition:max-height .28s ease,opacity .2s ease,margin .28s ease;
+    margin-bottom:0;
+  }
+  .settings.open{max-height:180px;opacity:1;margin-bottom:20px;}
+  .settings-inner{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);
+    padding:16px 20px;box-shadow:var(--shadow-sm);
+    display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+  }
+  .settings-title{font-size:13px;font-weight:600;color:var(--ink);}
+  .settings-field{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2);}
+  .settings-field input{
+    height:36px;border:1px solid var(--line-strong);border-radius:9px;
+    padding:0 10px;font-size:14px;color:var(--ink);background:var(--surface);
+  }
+  .settings-field input[type=number]{width:76px;}
+  .settings-field input[type=time]{width:110px;}
+  .link-btn{border:none;background:none;color:var(--primary);font-size:13px;font-weight:600;padding:6px 4px;}
+  .link-btn:hover{text-decoration:underline;}
+  .settings-note{font-size:12px;color:var(--muted);width:100%;}
+
+  /* 主布局与卡片 */
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:20px;align-items:start;}
+  .panel{
+    background:var(--surface);border:1px solid var(--line);
+    border-radius:var(--radius-lg);box-shadow:var(--shadow-md);padding:26px;
+  }
+  .panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;}
+  .panel-head h2{font-size:16px;margin:0;font-weight:700;letter-spacing:-.2px;}
+  .step-index{
+    font-size:11px;font-weight:700;letter-spacing:.08em;
+    color:var(--primary);background:var(--primary-soft);
+    border-radius:999px;padding:4px 10px;
+  }
+  .history-panel{margin-top:20px;}
+
+  /* 表单 */
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;}
+  .field label{display:block;font-size:12px;font-weight:600;color:var(--ink-2);margin-bottom:8px;}
+  .field input{
+    width:100%;height:48px;border:1px solid var(--line-strong);border-radius:var(--radius-md);
+    padding:0 14px;font-size:16px;color:var(--ink);background:var(--surface);
+    box-shadow:var(--shadow-sm);transition:border-color .15s,box-shadow .15s;
+    font-variant-numeric:tabular-nums;
+  }
+  .field input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(79,70,229,.13);}
+  .input-wrap{position:relative;}
+  .input-wrap input{padding-right:48px;}
+  .input-wrap .unit{
+    position:absolute;right:14px;top:50%;transform:translateY(-50%);
+    font-size:12px;font-weight:600;color:var(--muted);pointer-events:none;
+  }
+  .preset-block{margin-top:6px;}
+  .preset-label{font-size:12px;font-weight:600;color:var(--ink-2);margin-bottom:10px;}
+  .presets{display:flex;flex-wrap:wrap;gap:8px;}
+  .preset{
+    border:1px solid var(--line-strong);background:var(--surface);border-radius:999px;
+    padding:7px 14px;font-size:13px;font-weight:500;color:var(--ink-2);
+    transition:.18s;font-variant-numeric:tabular-nums;
+  }
+  .preset:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-soft);transform:translateY(-1px);}
+  .preset.active{
+    background:var(--primary);color:#fff;border-color:var(--primary);
+    box-shadow:0 5px 14px rgba(79,70,229,.25);font-weight:600;
+  }
+  .inline-error{
+    margin-top:14px;padding:10px 13px;border-radius:10px;font-size:13px;line-height:1.5;
+    background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;
+  }
+  .actions{display:flex;gap:10px;margin-top:22px;}
+  .btn-primary{
+    flex:1;height:48px;border:none;border-radius:var(--radius-md);
+    background:linear-gradient(135deg,#5b52ef,#4338ca);color:#fff;
+    font-size:15px;font-weight:600;padding:0 16px;
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    box-shadow:0 8px 20px rgba(79,70,229,.24);transition:.18s;
+  }
+  .btn-primary:hover{transform:translateY(-1px);box-shadow:0 11px 24px rgba(79,70,229,.3);}
+  .btn-primary:active{transform:translateY(0);}
+  .btn-ghost{
+    height:48px;padding:0 16px;border:1px solid var(--line-strong);border-radius:var(--radius-md);
+    background:var(--surface);color:var(--ink-2);font-size:14px;font-weight:500;
+    display:inline-flex;align-items:center;gap:7px;transition:.18s;white-space:nowrap;
+  }
+  .btn-ghost:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-soft);}
+  .live-note{margin:14px 0 0;font-size:12px;color:var(--muted);line-height:1.6;}
+
+  /* 结果区 */
+  .result.is-updating .hero-time{animation:pop .28s ease;}
+  @keyframes pop{0%{opacity:.55;transform:translateY(3px);}100%{opacity:1;transform:translateY(0);}}
+  .hero{
+    border-radius:16px;padding:22px 24px;
+    background:linear-gradient(135deg,#effaf5 0%,#e6f6ee 100%);
+    border:1px solid var(--teal-line);
+  }
+  .hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .hero-label{font-size:13px;font-weight:600;color:#0b7a56;}
+  .day-pill{
+    font-size:12px;font-weight:600;color:#0b7a56;
+    background:rgba(255,255,255,.8);border:1px solid var(--teal-line);
+    border-radius:999px;padding:3px 11px;
+  }
+  .hero-time-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px;}
+  .hero-time{
+    font-size:54px;font-weight:700;line-height:1.1;letter-spacing:-2px;
+    color:var(--teal);font-variant-numeric:tabular-nums;
+  }
+  .btn-copy{
+    border:1px solid #a9ddc8;background:#fff;color:var(--teal);
+    border-radius:10px;padding:9px 14px;font-size:13px;font-weight:600;
+    display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+    box-shadow:var(--shadow-sm);transition:.18s;
+  }
+  .btn-copy:hover{background:#f3fcf8;transform:translateY(-1px);}
+  .btn-copy.copied{background:var(--teal);border-color:var(--teal);color:#fff;}
+  .hero-date{font-size:13px;color:#0b7a56;margin-top:6px;font-variant-numeric:tabular-nums;}
+
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px;}
+  .stat{background:var(--surface-soft);border:1px solid var(--line);border-radius:14px;padding:14px 15px;}
+  .stat .k{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;}
+  .stat .k .dot{width:7px;height:7px;border-radius:50%;flex:none;}
+  .stat.work .k .dot{background:var(--primary);}
+  .stat.rest .k .dot{background:#e09b2d;}
+  .stat.elapsed .k .dot{background:var(--teal);}
+  .stat .v{font-size:18px;font-weight:700;margin-top:7px;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.3px;}
+
+  .block{margin-top:22px;}
+  .block-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;}
+  .block-head h3{font-size:13px;margin:0;font-weight:700;color:var(--ink-2);}
+  .legend{display:flex;align-items:center;gap:12px;font-size:11px;color:var(--muted);}
+  .legend span{display:inline-flex;align-items:center;gap:5px;}
+  .legend i{width:9px;height:9px;border-radius:3px;display:inline-block;}
+  .legend .lw{background:var(--primary);}
+  .legend .lr{background:#e9b15a;}
+
+  .timeline{
+    height:34px;border-radius:10px;background:var(--surface-soft);
+    border:1px solid var(--line);position:relative;overflow:hidden;
+  }
+  .tl-seg{
+    position:absolute;top:0;bottom:0;
+    display:flex;align-items:center;justify-content:center;
+    font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;
+    transition:left .3s ease,width .3s ease;
+  }
+  .tl-seg.work{background:linear-gradient(90deg,#5b52ef,#4f46e5);color:#fff;}
+  .tl-seg.rest{
+    background:repeating-linear-gradient(45deg,#f8d393,#f8d393 6px,#f1bd6b 6px,#f1bd6b 12px);
+    color:#7a4705;
+    border-left:1px solid #e5aa51;border-right:1px solid #e5aa51;
+  }
+  .tl-axis{position:relative;height:20px;margin-top:8px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;}
+  .tl-tick{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;}
+
+  .seg{
+    display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:11px;
+    margin-bottom:8px;font-size:13px;transition:transform .15s;
+  }
+  .seg:hover{transform:translateX(2px);}
+  .seg.work{background:#f1f2ff;color:#3730a3;}
+  .seg.rest{background:var(--amber-soft);color:var(--amber);}
   .seg .dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none;}
-  .seg .range{font-variant-numeric:tabular-nums;font-weight:600;}
-  .seg .note{margin-left:auto;font-size:13px;opacity:.85;}
-  .hint{display:none;margin-top:14px;background:var(--warn-soft);border:1px solid #f5d9a8;color:var(--warn);padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.6;}
-  .hint.show{display:block;}
+  .seg .range{font-weight:600;font-variant-numeric:tabular-nums;}
+  .seg .note{margin-left:auto;font-size:12px;opacity:.88;white-space:nowrap;}
+  .info-bar{
+    margin-top:14px;padding:11px 13px;border-radius:10px;font-size:12.5px;line-height:1.6;
+    background:var(--amber-soft);border:1px solid var(--amber-line);color:var(--amber);
+    display:flex;align-items:flex-start;gap:8px;
+  }
+  .info-bar[hidden],.inline-error[hidden]{display:none;}
+
   /* 历史记录 */
-  .history-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
-  .history-head h2{font-size:14px;margin:0;color:#4b5563;}
-  .count{display:inline-block;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:1px 8px;font-size:12px;margin-left:6px;font-weight:600;}
-  button.small{height:32px;padding:0 12px;font-size:12px;}
-  button.small:disabled{opacity:.45;cursor:not-allowed;}
-  .hist-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;background:#fafbfc;}
+  .history-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;}
+  .history-head h2{font-size:16px;margin:0;font-weight:700;}
+  .count{
+    display:inline-block;background:var(--primary-soft);color:var(--primary);
+    border-radius:999px;padding:2px 9px;font-size:12px;margin-left:6px;font-weight:700;
+    vertical-align:middle;
+  }
+  .btn-small{
+    height:34px;padding:0 13px;border:1px solid var(--line-strong);border-radius:9px;
+    background:var(--surface);color:var(--ink-2);font-size:12px;font-weight:500;transition:.18s;
+  }
+  .btn-small:hover:not(:disabled){border-color:var(--danger);color:var(--danger);background:#fef2f2;}
+  .btn-small:disabled{opacity:.45;cursor:not-allowed;}
+  .hist-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:10px;}
+  .hist-item{
+    display:flex;align-items:center;gap:12px;padding:14px 16px;
+    border:1px solid var(--line);border-radius:13px;background:var(--surface-soft);
+    transition:.18s;
+  }
+  .hist-item:hover{border-color:var(--line-strong);background:#fff;box-shadow:var(--shadow-sm);transform:translateY(-1px);}
   .hist-main{flex:1;min-width:0;}
-  .hist-line{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);}
-  .hist-line .arrow{color:var(--muted);margin:0 6px;font-weight:400;}
-  .hist-meta{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.6;}
-  .hist-meta span{margin-right:12px;white-space:nowrap;}
-  .hist-ops{display:flex;gap:6px;flex:none;}
-  .hist-ops button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 9px;font-size:12px;cursor:pointer;color:#4b5563;font-family:inherit;transition:.15s;white-space:nowrap;}
-  .hist-ops button:hover{border-color:var(--accent);color:var(--accent);}
-  .hist-ops button.del:hover{border-color:#dc2626;color:#dc2626;}
-  .empty{text-align:center;color:#9ca3af;font-size:13px;padding:24px 0;}
-  .foot{text-align:center;color:#9ca3af;font-size:12px;margin-top:18px;line-height:1.7;}
+  .hist-line{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink);}
+  .hist-line .arrow{color:var(--primary);margin:0 5px;font-weight:500;}
+  .hist-meta{font-size:11.5px;color:var(--muted);margin-top:6px;display:flex;flex-wrap:wrap;gap:4px 12px;}
+  .hist-meta .pill{background:#fff;border:1px solid var(--line);border-radius:6px;padding:1px 7px;color:var(--ink-2);}
+  .hist-ops{display:flex;gap:5px;flex:none;}
+  .hist-ops button{
+    border:1px solid var(--line-strong);background:#fff;border-radius:8px;
+    padding:5px 9px;font-size:11.5px;color:var(--ink-2);transition:.15s;
+  }
+  .hist-ops button:hover{border-color:var(--primary);color:var(--primary);}
+  .hist-ops button.del:hover{border-color:var(--danger);color:var(--danger);background:#fef2f2;}
+  .empty{text-align:center;color:var(--muted);font-size:13px;padding:30px 16px;line-height:1.8;}
+  .empty-mark{
+    width:44px;height:44px;border-radius:14px;margin:0 auto 10px;
+    background:var(--primary-soft);color:var(--primary);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .foot{text-align:center;color:var(--muted);font-size:12px;margin-top:22px;line-height:1.8;}
+
+  /* Toast 与确认弹层 */
+  .toast{
+    position:fixed;left:50%;bottom:28px;z-index:50;
+    background:var(--ink);color:#fff;border-radius:999px;
+    padding:11px 20px;font-size:13px;font-weight:500;
+    box-shadow:var(--shadow-lg);
+    opacity:0;transform:translate(-50%,12px);pointer-events:none;transition:.22s ease;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+  .modal-backdrop{
+    position:fixed;inset:0;z-index:60;background:rgba(27,32,53,.34);
+    backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:20px;
+  }
+  .modal-backdrop[hidden]{display:none;}
+  .modal{
+    width:100%;max-width:380px;background:#fff;border-radius:18px;padding:26px;
+    box-shadow:var(--shadow-lg);animation:rise .2s ease;
+  }
+  @keyframes rise{from{opacity:0;transform:translateY(10px) scale(.98);}to{opacity:1;transform:none;}}
+  .modal h3{margin:0 0 8px;font-size:17px;font-weight:700;}
+  .modal p{margin:0 0 22px;font-size:13px;color:var(--ink-2);line-height:1.7;}
+  .modal-actions{display:flex;gap:10px;justify-content:flex-end;}
+  .modal-actions button{height:40px;padding:0 16px;border-radius:10px;font-size:13px;font-weight:600;}
+  .btn-danger{border:none;background:var(--danger);color:#fff;}
+  .btn-danger:hover{background:#b91c1c;}
+  .btn-cancel{border:1px solid var(--line-strong);background:#fff;color:var(--ink-2);}
+  .btn-cancel:hover{background:var(--surface-soft);}
+
+  @media (max-width:960px){
+    .layout{grid-template-columns:1fr;}
+  }
   @media (max-width:600px){
-    .grid{grid-template-columns:1fr;}
+    .app{padding:20px 14px 40px;}
+    .topbar{flex-direction:column;align-items:flex-start;}
+    .topbar-actions{justify-content:flex-start;}
+    .panel{padding:20px;}
+    .field-row{grid-template-columns:1fr;gap:12px;margin-bottom:12px;}
+    .actions{flex-direction:column;}
+    .btn-ghost{width:100%;justify-content:center;}
     .stats{grid-template-columns:1fr;}
-    .hero{flex-direction:column;align-items:flex-start;}
-    .hero .time{font-size:32px;}
+    .hero-time{font-size:42px;}
+    .hero-time-row{flex-direction:column;align-items:flex-start;}
+    .hist-list{grid-template-columns:1fr;}
     .hist-item{flex-direction:column;align-items:stretch;gap:10px;}
     .hist-ops{justify-content:flex-end;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important;}
   }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <h1>挂工时 · 截止时间计算器<span class="badge">午休 11:40–12:40 不计</span></h1>
-    <p class="sub">输入开始时间和要挂的工时，自动跳过午休，算出实际截止时间。支持跨天、支持小数小时。</p>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>
+        </svg>
+      </div>
+      <div>
+        <h1>挂工时 · 截止时间计算器</h1>
+        <p class="tagline">输入开始时间与工时，自动跳过午休，算出真正该停下的时刻</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="break-chip"><span class="dot"></span><span id="breakChipText">午休 11:40–12:40 · 60 分钟</span></span>
+      <button type="button" class="icon-btn" id="settingsToggle" aria-expanded="false" aria-controls="settingsPanel" title="午休设置" aria-label="午休设置">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+    </div>
   </header>
 
-  <div class="card">
-    <div class="grid">
-      <div>
-        <label for="date">开始日期</label>
-        <input type="date" id="date">
-      </div>
-      <div>
-        <label for="time">开始时间</label>
-        <input type="time" id="time">
-      </div>
-    </div>
-
-    <div class="grid" style="margin-top:16px;">
-      <div>
-        <label for="hours">工时（小时，可填小数）</label>
-        <input type="number" id="hours" min="0" step="0.5" placeholder="例如 2 或 2.5" value="2">
-      </div>
-      <div>
-        <label for="mins">工时（分钟）</label>
-        <input type="number" id="mins" min="0" max="59" step="1" placeholder="例如 30" value="0">
-      </div>
-    </div>
-
-    <div class="presets" id="presets">
-      <button class="preset" data-h="0" data-m="30">30 分钟</button>
-      <button class="preset" data-h="1" data-m="0">1 小时</button>
-      <button class="preset" data-h="2" data-m="0">2 小时</button>
-      <button class="preset" data-h="3" data-m="30">3.5 小时</button>
-      <button class="preset" data-h="4" data-m="0">4 小时</button>
-      <button class="preset" data-h="8" data-m="0">8 小时</button>
-    </div>
-
-    <div class="actions">
-      <button class="primary" id="calc">计算截止时间</button>
-      <button class="ghost" id="now">填入当前时间</button>
+  <div class="settings" id="settingsPanel">
+    <div class="settings-inner">
+      <span class="settings-title">午休设置</span>
+      <label class="settings-field">开始 <input type="time" id="breakStart" value="11:40"></label>
+      <label class="settings-field">时长 <input type="number" id="breakLen" min="0" max="240" step="5" value="60"> 分钟</label>
+      <button type="button" class="link-btn" id="resetBreak">恢复默认</button>
+      <span class="settings-note">修改后即时刷新预览，仅影响后续计算，不改写已保存的历史记录。</span>
     </div>
   </div>
 
-  <div class="card result" id="result" aria-live="polite">
-    <div class="hero">
-      <div>
-        <div class="label">截止时间</div>
-        <div class="time" id="endTime">--:--</div>
-        <div class="date" id="endDate"></div>
+  <main class="layout">
+    <section class="panel input-panel" aria-labelledby="inputTitle">
+      <div class="panel-head">
+        <h2 id="inputTitle">开始与工时</h2>
+        <span class="step-index">01 · INPUT</span>
       </div>
-      <button class="copy" id="copy">复制结果</button>
-    </div>
 
-    <div class="stale-hint" id="staleHint">输入已更改，以下为上次计算结果，请点击「计算截止时间」更新。</div>
+      <div class="field-row">
+        <div class="field">
+          <label for="date">开始日期</label>
+          <input type="date" id="date">
+        </div>
+        <div class="field">
+          <label for="time">开始时间</label>
+          <input type="time" id="time">
+        </div>
+      </div>
 
-    <div class="stats">
-      <div class="stat"><div class="k">有效工时</div><div class="v" id="statWork">--</div></div>
-      <div class="stat"><div class="k">午休扣除</div><div class="v" id="statBreak">--</div></div>
-      <div class="stat"><div class="k">实际经过</div><div class="v" id="statElapsed">--</div></div>
-    </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="hours">工时（小时，可填小数）</label>
+          <div class="input-wrap">
+            <input type="number" id="hours" min="0" step="0.5" placeholder="例如 2 或 8" value="2">
+            <span class="unit">小时</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="mins">附加分钟</label>
+          <div class="input-wrap">
+            <input type="number" id="mins" min="0" max="59" step="1" placeholder="0–59" value="0">
+            <span class="unit">分钟</span>
+          </div>
+        </div>
+      </div>
 
-    <div class="detail">
-      <h2>时间段明细</h2>
-      <div id="segments"></div>
-    </div>
+      <div class="preset-block">
+        <div class="preset-label">快捷工时</div>
+        <div class="presets" id="presets">
+          <button type="button" class="preset" data-h="0" data-m="30" aria-pressed="false">30 分钟</button>
+          <button type="button" class="preset" data-h="1" data-m="0" aria-pressed="false">1 小时</button>
+          <button type="button" class="preset" data-h="2" data-m="0" aria-pressed="false">2 小时</button>
+          <button type="button" class="preset" data-h="3" data-m="30" aria-pressed="false">3.5 小时</button>
+          <button type="button" class="preset" data-h="4" data-m="0" aria-pressed="false">4 小时</button>
+          <button type="button" class="preset" data-h="8" data-m="0" aria-pressed="false">8 小时</button>
+        </div>
+      </div>
 
-    <div class="hint" id="hint"></div>
-  </div>
+      <div class="inline-error" id="formError" role="alert" hidden></div>
 
-  <div class="card" id="historyCard">
+      <div class="actions">
+        <button type="button" class="btn-primary" id="calc">
+          记录这次挂工时
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+        <button type="button" class="btn-ghost" id="now">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          当前时间
+        </button>
+      </div>
+      <p class="live-note">改动输入即实时预览截止时间；点击「记录这次挂工时」才会写入本机历史。</p>
+    </section>
+
+    <section class="panel result" id="result" aria-labelledby="resultTitle" aria-live="polite">
+      <div class="panel-head">
+        <h2 id="resultTitle">计算结果</h2>
+        <span class="step-index">02 · RESULT</span>
+      </div>
+
+      <div class="hero">
+        <div class="hero-top">
+          <span class="hero-label">预计截止时间</span>
+          <span class="day-pill" id="endDayTag">当天</span>
+        </div>
+        <div class="hero-time-row">
+          <div class="hero-time" id="endTime">--:--</div>
+          <button type="button" class="btn-copy" id="copy">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span id="copyLabel">复制结果</span>
+          </button>
+        </div>
+        <div class="hero-date" id="endDate">--</div>
+      </div>
+
+      <div class="stats">
+        <div class="stat work"><div class="k"><span class="dot"></span>有效工时</div><div class="v" id="statWork">--</div></div>
+        <div class="stat rest"><div class="k"><span class="dot"></span>午休扣除</div><div class="v" id="statBreak">--</div></div>
+        <div class="stat elapsed"><div class="k"><span class="dot"></span>实际经过</div><div class="v" id="statElapsed">--</div></div>
+      </div>
+
+      <div class="block">
+        <div class="block-head">
+          <h3>时间轴</h3>
+          <div class="legend"><span><i class="lw"></i>计工时</span><span><i class="lr"></i>午休</span></div>
+        </div>
+        <div class="timeline" id="timeline"></div>
+        <div class="tl-axis" id="timelineAxis"></div>
+      </div>
+
+      <div class="block">
+        <div class="block-head"><h3>时间段明细</h3></div>
+        <div id="segments"></div>
+      </div>
+
+      <div class="info-bar" id="hint" hidden>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:2px" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        <span id="hintText"></span>
+      </div>
+    </section>
+  </main>
+
+  <section class="panel history-panel" aria-labelledby="historyTitle">
     <div class="history-head">
-      <h2>历史记录 <span class="count" id="historyCount">0</span></h2>
-      <button class="ghost small" id="clearHistory">清空全部</button>
+      <h2 id="historyTitle">历史记录 <span class="count" id="historyCount">0</span></h2>
+      <button type="button" class="btn-small" id="clearHistory">清空全部</button>
     </div>
-    <div id="historyList"></div>
-  </div>
+    <div class="hist-list" id="historyList"></div>
+  </section>
 
-  <div class="foot">午休区间固定为每天 11:40 – 12:40（60 分钟）；若跨越多个午休会逐段扣除。历史记录仅保存在本机浏览器中。</div>
+  <div class="foot">午休区间可在右上角设置（默认每天 11:40 – 12:40，60 分钟）；若跨越多个午休会逐段扣除。历史记录与午休设置仅保存在本机浏览器中。</div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="modal-backdrop" id="confirmModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h3 id="modalTitle">清空全部历史记录？</h3>
+    <p>删除后无法恢复，本机保存的所有挂工时记录都会被移除。</p>
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" id="modalCancel">取消</button>
+      <button type="button" class="btn-danger" id="modalConfirm">确认清空</button>
+    </div>
+  </div>
 </div>
 
 <script>
-  const BREAK_START = 11 * 60 + 40; // 11:40
-  const BREAK_LEN   = 60;           // 12:40 - 11:40
+  const DEFAULT_BREAK = { start: 11 * 60 + 40, len: 60 };
   const MAX_WORK_MINUTES = 1440 * 365;
+  const HISTORY_KEY = 'worktime-history';
+  const BREAK_KEY = 'worktime-break';
+  const MAX_HISTORY = 200;
+  const WEEKDAYS = ['周日','周一','周二','周三','周四','周五','周六'];
 
   const $ = id => document.getElementById(id);
+  let breakCfg = loadBreak();
   let lastRun = null;
+  let toastTimer = null;
 
   function pad(n){ return String(n).padStart(2,'0'); }
-  function fmtTime(d){ return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
-  function fmtDate(d){ return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
-  function dayLabel(n){ return n===0 ? '当天' : n===1 ? '次日' : n===2 ? '隔日' : '第'+(n+1)+'天'; }
+  function fmtTime(m){ return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
+  function fmtClock(d){ return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function fmtDate(d){ return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function dayLabel(n){ return n === 0 ? '当天' : n === 1 ? '次日' : n === 2 ? '隔日' : '第' + (n + 1) + '天'; }
   function durText(m){
-    const h = Math.floor(m/60), mm = m%60;
+    const h = Math.floor(m / 60), mm = m % 60;
     if (h && mm) return h + ' 小时 ' + mm + ' 分钟';
     if (h) return h + ' 小时';
     return mm + ' 分钟';
@@ -225,6 +550,13 @@
       {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]
     ));
   }
+  function toast(msg){
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
   function copyText(text, done){
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(done).catch(() => prompt('手动复制：', text));
@@ -232,20 +564,47 @@
       prompt('手动复制：', text);
     }
   }
-  function markStale(){
-    if (!lastRun) return;
-    $('result').classList.add('stale');
-    $('staleHint').classList.add('show');
+  function showFormError(msg){
+    const el = $('formError');
+    el.textContent = msg;
+    el.hidden = !msg;
   }
-  function clearStale(){
-    $('result').classList.remove('stale');
-    $('staleHint').classList.remove('show');
+  function setCopyFeedback(ok){
+    const btn = $('copy'), label = $('copyLabel');
+    label.textContent = ok ? '已复制 ✓' : '复制结果';
+    btn.classList.toggle('copied', !!ok);
+    if (ok) setTimeout(() => { label.textContent = '复制结果'; btn.classList.remove('copied'); }, 1600);
   }
 
-  // ===== 历史记录（保存在浏览器本地 localStorage） =====
-  const HISTORY_KEY = 'worktime-history';
-  const MAX_HISTORY = 200;
+  // ===== 午休设置 =====
+  function loadBreak(){
+    try {
+      const v = JSON.parse(localStorage.getItem(BREAK_KEY) || 'null');
+      if (v && Number.isInteger(v.start) && Number.isInteger(v.len) &&
+          v.start >= 0 && v.start < 1440 && v.len >= 0 && v.start + v.len <= 1440) {
+        return { start: v.start, len: v.len };
+      }
+    } catch(_) {}
+    return { ...DEFAULT_BREAK };
+  }
+  function saveBreak(){
+    try { localStorage.setItem(BREAK_KEY, JSON.stringify(breakCfg)); } catch(_) {}
+    $('breakChipText').textContent = '午休 ' + fmtTime(breakCfg.start) + '–' + fmtTime(breakCfg.start + breakCfg.len) +
+      ' · ' + breakCfg.len + ' 分钟';
+    $('breakStart').value = fmtTime(breakCfg.start);
+    $('breakLen').value = String(breakCfg.len);
+  }
+  function readBreakInputs(){
+    const st = $('breakStart').value, len = Number($('breakLen').value);
+    const m = /^(\d{2}):(\d{2})$/.exec(st || '');
+    if (!m) return { error: '请填写有效的午休开始时间' };
+    const start = Number(m[1]) * 60 + Number(m[2]);
+    if (!Number.isInteger(len) || len < 0 || len > 240) return { error: '午休时长请填写 0–240 的整数分钟' };
+    if (start + len > 1440) return { error: '午休结束时间不能跨过当天 24:00' };
+    return { start, len };
+  }
 
+  // ===== 历史记录 =====
   function loadHistory(){
     try {
       const v = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
@@ -296,49 +655,45 @@
     }
     list.unshift(rec);
     if (list.length > MAX_HISTORY) list.length = MAX_HISTORY;
-    if (!saveHistory(list)) alert('浏览器本地存储不可用，本次历史记录未能保存');
+    if (!saveHistory(list)) toast('本地存储不可用，本次记录未能保存');
     renderHistory();
   }
   function renderHistory(){
     const list = loadHistory();
-    $('historyCount').textContent = list.length;
+    $('historyCount').textContent = String(list.length);
     $('clearHistory').disabled = list.length === 0;
     const box = $('historyList');
     box.innerHTML = '';
     if (!list.length){
-      box.innerHTML = '<div class="empty">还没有记录，先算一次试试～</div>';
+      box.innerHTML = '<div class="empty"><div class="empty-mark">' +
+        '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>' +
+        '</div>还没有记录，算好工时后点「记录这次挂工时」即可保存</div>';
       return;
     }
     list.forEach(r => {
       const dt = r.createdAt ? new Date(r.createdAt) : null;
-      const at = (dt && !isNaN(dt.getTime())) ? (pad(dt.getMonth()+1) + '-' + pad(dt.getDate()) + ' ' + pad(dt.getHours()) + ':' + pad(dt.getMinutes())) : '';
+      const at = (dt && !isNaN(dt.getTime())) ? (pad(dt.getMonth() + 1) + '-' + pad(dt.getDate()) + ' ' + pad(dt.getHours()) + ':' + pad(dt.getMinutes())) : '';
       const div = document.createElement('div');
       div.className = 'hist-item';
       div.innerHTML =
         '<div class="hist-main">' +
           '<div class="hist-line">' + esc(r.start) + ' <span class="arrow">→</span> ' + esc(r.end) + '</div>' +
           '<div class="hist-meta">' +
-            '<span>工时 ' + esc(workTextOf(r)) + '</span>' +
+            '<span class="pill">工时 ' + esc(workTextOf(r)) + '</span>' +
             '<span>午休扣 ' + esc(r.breakText) + '</span>' +
             (at ? '<span>记于 ' + esc(at) + '</span>' : '') +
           '</div>' +
         '</div>' +
         '<div class="hist-ops">' +
-          '<button data-act="fill" data-id="' + esc(r.id) + '">回填</button>' +
-          '<button data-act="copy" data-id="' + esc(r.id) + '">复制</button>' +
-          '<button class="del" data-act="del" data-id="' + esc(r.id) + '">删除</button>' +
+          '<button type="button" data-act="fill" data-id="' + esc(r.id) + '">回填</button>' +
+          '<button type="button" data-act="copy" data-id="' + esc(r.id) + '">复制</button>' +
+          '<button type="button" class="del" data-act="del" data-id="' + esc(r.id) + '">删除</button>' +
         '</div>';
       box.appendChild(div);
     });
   }
 
-  function setNow(){
-    const n = new Date();
-    $('date').value = fmtDate(n);
-    $('time').value = pad(n.getHours()) + ':' + pad(n.getMinutes());
-    markStale();
-  }
-
+  // ===== 解析与核心计算 =====
   function parseStart(d, t){
     if (!d || !t) return null;
     const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
@@ -353,81 +708,125 @@
     return start;
   }
 
-  function compute(start, workMinutes){
+  function compute(start, workMinutes, cfg){
+    const bStart = cfg.start, bLen = cfg.len, bEnd = bStart + bLen;
     let cur = civilOf(start);
     let remaining = workMinutes;
     let breakTotal = 0;
     const segments = [];
     const startMod = ((cur % 1440) + 1440) % 1440;
-    const startedInBreak = startMod >= BREAK_START && startMod < BREAK_START + BREAK_LEN;
+    const startedInBreak = bLen > 0 && startMod >= bStart && startMod < bEnd;
     let guard = 0;
 
     while (remaining > 0) {
       if (++guard > 5000) throw new Error('计算次数过多');
       const mod = ((cur % 1440) + 1440) % 1440;
-      // 落在午休内：先跳到 12:40
-      if (mod >= BREAK_START && mod < BREAK_START + BREAK_LEN) {
-        const jump = BREAK_START + BREAK_LEN - mod;
+      if (bLen > 0 && mod >= bStart && mod < bEnd) {
+        const jump = bEnd - mod;
         segments.push({start:civilToDate(cur), end:civilToDate(cur + jump), mins:jump, type:'rest'});
         breakTotal += jump;
         cur += jump;
         continue;
       }
       const dayStart = Math.floor(cur / 1440) * 1440;
-      let nextBreak = dayStart + BREAK_START;
+      let nextBreak = dayStart + bStart;
       if (cur >= nextBreak) nextBreak += 1440;
       const take = Math.min(remaining, nextBreak - cur);
       segments.push({start:civilToDate(cur), end:civilToDate(cur + take), mins:take, type:'work'});
       remaining -= take;
       cur += take;
-      if (remaining > 0) {
-        const restEnd = nextBreak + BREAK_LEN;
-        breakTotal += BREAK_LEN;
-        segments.push({start:civilToDate(nextBreak), end:civilToDate(restEnd), mins:BREAK_LEN, type:'rest'});
+      if (remaining > 0 && bLen > 0) {
+        const restEnd = nextBreak + bLen;
+        breakTotal += bLen;
+        segments.push({start:civilToDate(nextBreak), end:civilToDate(restEnd), mins:bLen, type:'rest'});
         cur = restEnd;
       }
     }
     return { end: civilToDate(cur), segments, breakTotal, startedInBreak };
   }
 
-  function run(){
+  function markPresets(){
+    const h = $('hours').value, m = $('mins').value;
+    document.querySelectorAll('#presets .preset').forEach(b => {
+      const on = String(b.dataset.h) === h && String(b.dataset.m) === m;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function renderTimeline(startCivil, r, start, end){
+    const tl = $('timeline'), axis = $('timelineAxis');
+    tl.innerHTML = '';
+    axis.innerHTML = '';
+    const total = civilOf(end) - startCivil;
+    if (total <= 0) return;
+    r.segments.forEach(s => {
+      const left = ((civilOf(s.start) - startCivil) / total) * 100;
+      const width = (s.mins / total) * 100;
+      const seg = document.createElement('div');
+      seg.className = 'tl-seg ' + s.type;
+      seg.style.left = left + '%';
+      seg.style.width = Math.max(width, 1.5) + '%';
+      seg.title = fmtClock(s.start) + ' – ' + fmtClock(s.end) + ' · ' +
+        (s.type === 'work' ? '计工时 ' : '午休 ') + durText(s.mins);
+      if (width > 7) seg.textContent = s.type === 'work' ? '工时' : '午休';
+      tl.appendChild(seg);
+    });
+    const ticks = [{ p: 0, label: fmtClock(start) }];
+    r.segments.forEach(s => {
+      if (s.type === 'rest') {
+        ticks.push({ p: ((civilOf(s.start) - startCivil) / total) * 100, label: fmtClock(s.start) });
+        ticks.push({ p: ((civilOf(s.end) - startCivil) / total) * 100, label: fmtClock(s.end) });
+      }
+    });
+    ticks.push({ p: 100, label: fmtClock(end) });
+    const unique = [];
+    ticks.forEach(t => {
+      if (t.p < 0 || t.p > 100) return;
+      if (!unique.some(u => Math.abs(u.p - t.p) < 0.1)) unique.push(t);
+    });
+    unique.forEach((t, i) => {
+      const el = document.createElement('span');
+      el.className = 'tl-tick';
+      el.style.left = t.p + '%';
+      el.textContent = t.label;
+      if (i === 0) el.style.transform = 'none';
+      if (i === unique.length - 1) el.style.transform = 'translateX(-100%)';
+      axis.appendChild(el);
+    });
+  }
+
+  function preview(){
+    markPresets();
     const d = $('date').value, t = $('time').value;
     const start = parseStart(d, t);
-    if (!start){ alert('请填写有效的开始日期和开始时间'); return; }
-
+    if (!start){ showFormError('请填写有效的开始日期和开始时间'); return null; }
     const hRaw = $('hours').value, mRaw = $('mins').value;
     const workMinutes = parseWork(hRaw, mRaw);
-    if (workMinutes == null){ alert('工时请填写非负数字，分钟请填写 0–59 的整数，且总工时不超过 ' + (MAX_WORK_MINUTES / 60) + ' 小时'); return; }
-
+    if (workMinutes == null){
+      showFormError('工时请填写非负数字，附加分钟为 0–59 的整数，总工时不超过 ' + (MAX_WORK_MINUTES / 60) + ' 小时');
+      return null;
+    }
     let r;
-    try { r = compute(start, workMinutes); }
-    catch(err){ alert('计算失败：' + err.message); return; }
+    try { r = compute(start, workMinutes, breakCfg); }
+    catch(err){ showFormError('计算失败：' + err.message); return null; }
 
+    showFormError('');
     const breakText = r.breakTotal ? durText(r.breakTotal) : '0 分钟';
     const startText = d + ' ' + t;
-    const endText = fmtDate(r.end) + ' ' + fmtTime(r.end);
+    const endText = fmtDate(r.end) + ' ' + fmtClock(r.end);
     const workText = durText(workMinutes);
-
-    addHistory({
-      id: Date.now() + '-' + Math.random().toString(36).slice(2, 8),
-      start: startText,
-      hours: String(hRaw == null ? '' : hRaw),
-      mins: String(mRaw == null ? '' : mRaw),
-      workText: workText,
-      end: endText,
-      breakText: breakText,
-      createdAt: new Date().toISOString()
-    });
-
+    const diff = dayDiff(start, r.end);
     lastRun = { startText, endText, workText, breakText };
 
-    $('endTime').textContent = fmtTime(r.end);
-    const diff = dayDiff(start, r.end);
-    $('endDate').textContent = fmtDate(r.end) + ' · ' + dayLabel(diff);
-
+    $('endTime').textContent = fmtClock(r.end);
+    $('endDayTag').textContent = dayLabel(diff);
+    $('endDate').textContent = endText + ' · ' + WEEKDAYS[r.end.getDay()];
     $('statWork').textContent = workText;
     $('statBreak').textContent = breakText;
     $('statElapsed').textContent = durText(civilOf(r.end) - civilOf(start));
+
+    renderTimeline(civilOf(start), r, start, r.end);
 
     const box = $('segments');
     box.innerHTML = '';
@@ -437,29 +836,91 @@
       const crossDay = dayDiff(start, s.start);
       const dayTag = crossDay ? ' (' + dayLabel(crossDay) + ')' : '';
       div.innerHTML = '<span class="dot"></span>' +
-        '<span class="range">' + fmtTime(s.start) + ' – ' + fmtTime(s.end) + dayTag + '</span>' +
+        '<span class="range">' + fmtClock(s.start) + ' – ' + fmtClock(s.end) + dayTag + '</span>' +
         '<span class="note">' + (s.type === 'work' ? '计工时 ' + durText(s.mins) : '午休 ' + durText(s.mins) + '，不计') + '</span>';
       box.appendChild(div);
     });
 
     const hint = $('hint');
     if (r.startedInBreak) {
-      hint.textContent = '提示：开始时间落在午休区间内，工时实际从 12:40 开始计算。';
-      hint.classList.add('show');
+      $('hintText').textContent = '开始时间落在午休区间内，工时实际从 ' + fmtTime(breakCfg.start + breakCfg.len) + ' 开始计算。';
+      hint.hidden = false;
+    } else if (breakCfg.len === 0) {
+      $('hintText').textContent = '当前午休时长为 0 分钟，截止时间不扣除午休。';
+      hint.hidden = false;
     } else {
-      hint.classList.remove('show');
+      hint.hidden = true;
     }
 
-    clearStale();
-    $('result').classList.add('show');
-    $('result').scrollIntoView({behavior:'smooth', block:'nearest'});
+    const result = $('result');
+    result.classList.remove('is-updating');
+    void result.offsetWidth;
+    result.classList.add('is-updating');
+    return { start, r, startText, endText, workText, breakText, hRaw, mRaw };
   }
 
-  $('calc').addEventListener('click', run);
-  $('clearHistory').addEventListener('click', () => {
-    if (!confirm('确定清空全部历史记录？')) return;
-    if (!saveHistory([])) alert('浏览器本地存储不可用，清空未生效');
-    renderHistory();
+  function record(){
+    const res = preview();
+    if (!res) { toast('请先修正输入'); return; }
+    addHistory({
+      id: Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+      start: res.startText,
+      hours: String(res.hRaw == null ? '' : res.hRaw),
+      mins: String(res.mRaw == null ? '' : res.mRaw),
+      workText: res.workText,
+      end: res.endText,
+      breakText: res.breakText,
+      createdAt: new Date().toISOString()
+    });
+    toast('已记录：截止 ' + fmtClock(res.r.end));
+  }
+
+  function setNow(){
+    const n = new Date();
+    $('date').value = fmtDate(n);
+    $('time').value = fmtClock(n);
+  }
+
+  // ===== 事件绑定 =====
+  $('calc').addEventListener('click', record);
+  $('now').addEventListener('click', () => { setNow(); preview(); toast('已填入当前时间'); });
+  $('presets').addEventListener('click', e => {
+    const b = e.target.closest('.preset');
+    if (!b) return;
+    $('hours').value = b.dataset.h;
+    $('mins').value = b.dataset.m;
+    preview();
+  });
+  ['date','time','hours','mins'].forEach(id => {
+    $(id).addEventListener('input', preview);
+    $(id).addEventListener('keydown', e => { if (e.key === 'Enter') record(); });
+  });
+  ['breakStart','breakLen'].forEach(id => {
+    $(id).addEventListener('input', () => {
+      const v = readBreakInputs();
+      if (v.error) { showFormError(v.error); return; }
+      breakCfg = { start: v.start, len: v.len };
+      saveBreak();
+      preview();
+    });
+  });
+  $('settingsToggle').addEventListener('click', () => {
+    const panel = $('settingsPanel'), btn = $('settingsToggle');
+    const open = panel.classList.toggle('open');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  $('resetBreak').addEventListener('click', () => {
+    breakCfg = { ...DEFAULT_BREAK };
+    saveBreak();
+    showFormError('');
+    preview();
+    toast('已恢复默认午休 11:40–12:40');
+  });
+  $('copy').addEventListener('click', () => {
+    if (!lastRun){ toast('请先填写有效输入'); return; }
+    const text = '挂工时：' + lastRun.startText + ' 起，' + lastRun.workText +
+      '，截止 ' + lastRun.endText + '（已扣除午休）';
+    copyText(text, () => { setCopyFeedback(true); toast('结果已复制到剪贴板'); });
   });
   $('historyList').addEventListener('click', e => {
     const b = e.target.closest('button[data-act]');
@@ -471,45 +932,41 @@
     const act = b.dataset.act;
     if (act === 'del') {
       list.splice(idx, 1);
-      if (!saveHistory(list)) alert('浏览器本地存储不可用，删除未保存');
+      if (!saveHistory(list)) toast('本地存储不可用，删除未保存');
       renderHistory();
+      toast('已删除该条记录');
     } else if (act === 'fill') {
       const parts = String(rec.start || '').split(' ');
       if (parts[0]) $('date').value = parts[0];
       if (parts[1]) $('time').value = parts[1];
       $('hours').value = rec.hours;
       $('mins').value = rec.mins || '0';
-      markStale();
+      preview();
       window.scrollTo({top: 0, behavior: 'smooth'});
+      toast('已回填开始时间与工时');
     } else if (act === 'copy') {
       const text = '挂工时：' + rec.start + ' 起，' + workTextOf(rec) + '，截止 ' + rec.end + '（已扣除午休）';
       const old = b.textContent;
-      copyText(text, () => { b.textContent = '已复制'; setTimeout(() => b.textContent = old, 1400); });
+      copyText(text, () => { b.textContent = '已复制'; setTimeout(() => b.textContent = old, 1400); toast('记录已复制'); });
     }
   });
-  $('now').addEventListener('click', setNow);
-  $('presets').addEventListener('click', e => {
-    const b = e.target.closest('.preset');
-    if (!b) return;
-    $('hours').value = b.dataset.h;
-    $('mins').value = b.dataset.m;
-    markStale();
+  function closeModal(){ $('confirmModal').hidden = true; }
+  $('clearHistory').addEventListener('click', () => { $('confirmModal').hidden = false; });
+  $('modalCancel').addEventListener('click', closeModal);
+  $('confirmModal').addEventListener('click', e => { if (e.target === $('confirmModal')) closeModal(); });
+  $('modalConfirm').addEventListener('click', () => {
+    closeModal();
+    if (!saveHistory([])) toast('本地存储不可用，清空未生效');
+    renderHistory();
+    toast('历史记录已清空');
   });
-  ['date','time','hours','mins'].forEach(id => {
-    $(id).addEventListener('input', markStale);
-    $(id).addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
-  });
-  $('copy').addEventListener('click', () => {
-    if (!lastRun){ alert('请先计算截止时间'); return; }
-    const text = '挂工时：' + lastRun.startText + ' 起，' + lastRun.workText +
-      '，截止 ' + lastRun.endText + '（已扣除午休）';
-    copyText(text, () => {
-      $('copy').textContent = '已复制 ✓';
-      setTimeout(() => { $('copy').textContent = '复制结果'; }, 1600);
-    });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !$('confirmModal').hidden) closeModal();
   });
 
   setNow();
+  saveBreak();
+  preview();
   renderHistory();
 </script>
 </body>
