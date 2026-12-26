@@ -106,7 +106,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>挂工时 · 截止时间计算器<span class="badge">午休 11:40–12:30 不计</span></h1>
+    <h1>挂工时 · 截止时间计算器<span class="badge">午休 11:40–12:40 不计</span></h1>
     <p class="sub">输入开始时间和要挂的工时，自动跳过午休，算出实际截止时间。支持跨天、支持小数小时。</p>
   </header>
 
@@ -180,12 +180,12 @@
     <div id="historyList"></div>
   </div>
 
-  <div class="foot">午休区间固定为每天 11:40 – 12:30（50 分钟）；若跨越多个午休会逐段扣除。历史记录仅保存在本机浏览器中。</div>
+  <div class="foot">午休区间固定为每天 11:40 – 12:40（60 分钟）；若跨越多个午休会逐段扣除。历史记录仅保存在本机浏览器中。</div>
 </div>
 
 <script>
   const BREAK_START = 11 * 60 + 40; // 11:40
-  const BREAK_LEN   = 50;           // 12:30 - 11:40
+  const BREAK_LEN   = 60;           // 12:40 - 11:40
 
   const $ = id => document.getElementById(id);
 
@@ -273,7 +273,7 @@
     while (guard++ < 500) {
       const mod = minutesOfDay(t);
 
-      // 落在午休内：先跳到 12:30
+      // 落在午休内：先跳到 12:40
       if (mod >= BREAK_START && mod < BREAK_START + BREAK_LEN) {
         const jump = BREAK_START + BREAK_LEN - mod;
         if (t.getTime() === start.getTime()) startedInBreak = true;
@@ -362,7 +362,7 @@
 
     const hint = $('hint');
     if (r.startedInBreak) {
-      hint.textContent = '提示：开始时间落在午休区间内，工时实际从 12:30 开始计算。';
+      hint.textContent = '提示：开始时间落在午休区间内，工时实际从 12:40 开始计算。';
       hint.classList.add('show');
     } else {
       hint.classList.remove('show');
