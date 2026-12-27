@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">   <!-- V3：viewport-fit=cover 使 env(safe-area-inset-*) 生效 -->
 <meta name="theme-color" content="#f6f3ff">
 <title>挂工时 · 截止时间计算器 · SOFT GLOWWORK</title>
 <style>
@@ -594,7 +594,11 @@
     --picker-shadow:0 24px 60px rgba(36,31,56,.16),0 0 0 1px rgba(var(--primary-rgb),.08);
     --picker-dim:rgba(var(--primary-rgb),.12);
     --picker-dim-2:rgba(var(--primary-rgb),.22);
-    --picker-sel:#2f2766;                       /* 选中底/弹层主按钮底：白字 ≈11:1（修正 3） */
+    --picker-mask:rgba(36,31,56,.45);           /* V5：遮罩统一深墨紫品牌层，六主题不覆写 */
+    --picker-tick:rgba(125,118,153,.4);         /* V8：秒刻度静态回退（不支持 color-mix 时生效） */
+    --picker-tick:color-mix(in srgb, var(--text-3) 40%, transparent);   /* V8：消除唯一硬编码灰 */
+    --picker-sel:#2f2766;                       /* V11-A：选中底静态回退（不支持 color-mix 时生效） */
+    --picker-sel:color-mix(in srgb, var(--primary) 38%, #1a1430);   /* V11-A：从主题主色推导暗版，白字对比 ≥7:1 */
     --ease-pop:cubic-bezier(.34,1.56,.64,1);
     --ease-blade:cubic-bezier(.65,0,.35,1);
   }
@@ -685,7 +689,7 @@
   .nx-dial-wrap:focus-visible .nx-dial-face{box-shadow:0 0 0 2px var(--primary-dim);}
   .nx-dial-face{width:176px;height:176px;display:block;margin:0 auto;touch-action:none;cursor:grab;}
   .nx-dial-face:active{cursor:grabbing;}
-  .nx-tick{stroke:rgba(125,118,153,.4);stroke-width:1;transition:opacity .16s;}
+  .nx-tick{stroke:var(--picker-tick);stroke-width:1;transition:opacity .16s;}   /* V8：变量化秒刻度 */
   .nx-tick.big{stroke:var(--text-2);stroke-width:2;}
   .nx-dial-num{font-family:var(--font-mono);font-size:10px;fill:var(--text-3);transition:opacity .16s;}
   .nx-mode-h .nx-tick{opacity:.4;}
@@ -694,7 +698,7 @@
   .nx-mode-m .nx-dial-num{opacity:.35;}
   .nx-dial-g{transform-origin:88px 88px;}                          /* viewBox 用户坐标，双端通用 */
   .nx-dial-hand{stroke:var(--accent-2);stroke-width:3.4;stroke-linecap:round;}
-  .nx-dial-knob{fill:#fff;stroke:var(--accent-2);stroke-width:2;}
+  .nx-dial-knob{fill:var(--surface-1);stroke:var(--accent-2);stroke-width:2;}   /* V11：白底硬编码 → 表面变量 */
   @media (hover:hover) and (pointer:fine){ .nx-dial-face:hover .nx-dial-knob{r:6px;} }
   .nx-dial-cap{fill:var(--primary);}
   .nx-pop-actions{display:flex;align-items:center;justify-content:space-between;height:52px;margin-top:10px;}
@@ -804,25 +808,72 @@
   #calc{transition:transform .24s var(--ease-spring);}
   .btn-copy{transition:transform .24s var(--ease-spring),color .18s,border-color .18s,background .18s;}
 
-  /* ═════════ <720 移动端：底部动作面板（A5 / 1.2 / 修正 9/12） ═════════ */
+  /* ═════════ <720 移动端：底部动作面板（A5 / 1.2 / 修正 9/12；V1-V13 + M1/M2/M9 落地） ═════════ */
   @media (max-width:719px){
-    .nx-popover{left:50%!important;right:auto!important;top:auto!important;bottom:0!important;
-      width:100%;max-width:480px;transform:none;border:0;border-top:1px solid var(--picker-border);
+    /* M1：背景滚动锁定（独立 class，桌面零波及；top 备忘由 JS 写入） */
+    body.nx-scroll-lock{position:fixed;left:0;right:0;width:100%;overflow:hidden;}
+    /* V1/V2：sheet 定位左右双向锁死 + margin 居中；transform 归 JS 动画/手势独占（不写 transform） */
+    .nx-popover{left:0!important;right:0!important;top:auto!important;bottom:0!important;
+      width:100%;max-width:480px;margin:0 auto;
+      border:0;border-top:1px solid var(--picker-border);
       border-radius:28px 28px 0 0;clip-path:none;
-      padding:0 16px calc(14px + env(safe-area-inset-bottom));}
-    .nx-pop-mask{display:block;position:fixed;inset:0;z-index:54;background:rgba(36,31,56,.45);
+      /* V3：safe-area 四向 padding（viewport-fit=cover 前置已补） */
+      padding:0 calc(16px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left));}
+    /* V9：横屏矮视口 max-height + 内部滚动兜底（dvh 双写见下方 @supports） */
+    .nx-popover{max-height:100vh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;}
+    /* V5：遮罩色走变量，dim .45 + blur(2px) 维持 */
+    .nx-pop-mask{display:block;position:fixed;inset:0;z-index:54;background:var(--picker-mask);
       backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);transition:opacity .2s;}
+    /* V6：抓手条负边距同步 safe-area，保持通栏拉伸 */
     .nx-pop-handle{display:flex;position:relative;height:44px;align-items:center;justify-content:center;
-      margin:0 -16px;cursor:grab;touch-action:none;}
-    .nx-pop-handle i{width:32px;height:4px;border-radius:2px;background:var(--surface-line);}
-    .nx-pop-done{position:absolute;right:8px;top:0;height:44px;min-width:44px;padding:0 10px;border:0;
-      background:transparent;color:var(--primary);font-family:var(--font-mono);font-size:12px;letter-spacing:.1em;}
+      margin:0 calc(-16px - env(safe-area-inset-right)) 0 calc(-16px - env(safe-area-inset-left));
+      cursor:grab;touch-action:none;}
+    .nx-pop-handle i{width:40px;height:5px;border-radius:2.5px;background:var(--picker-dim-2);}   /* V6：40×5 更明确可抓暗示 */
+    /* V6：完成钮 = 次级文字钮 ≥48×44，active 反馈 --picker-dim */
+    .nx-pop-done{position:absolute;right:8px;top:0;height:44px;min-width:48px;padding:0 10px;border:0;
+      background:transparent;color:var(--primary);font-family:var(--font-mono);font-size:13px;font-weight:600;
+      letter-spacing:.12em;}
+    .nx-pop-done:active{background:var(--picker-dim);}
     .nx-pop-done:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--primary);}
     .nx-cal-cell{height:44px;}                                     /* 日期格 46×44 拇指命中 */
     .nx-cal-nav{width:48px;height:48px;}                           /* 修正 9：翻月钮 48×48 */
-    .nx-dial-face{width:220px;height:220px;}                       /* B5 钟面放大 */
+    .nx-dial-face{width:220px;height:220px;}                       /* B5 钟面放大（361-719 基准） */
     .nx-dial-readout{font-size:32px;}
     .nx-btn-ok{width:104px;height:48px;}
+    /* V10：「现在」钮移动端 active 底色反馈（hover 规则触屏不触发） */
+    .nx-btn-now{background:transparent;}
+    .nx-btn-now:active{background:var(--picker-dim);}
+    /* M2：触控命中下限 */
+    .nx-step-btn{min-width:44px;}
+    .nx-cal-today{min-height:44px;}
+    /* M9：双击缩放防护（不含 popover 容器与 dial-face：前者需 pan-y 滚动，后者 none 更强） */
+    .nx-trigger,.nx-step-btn,.nx-step-val,.nx-cal-cell,.nx-cal-nav,.nx-cal-today,
+    .nx-dial-seg,.nx-btn-now,.nx-btn-ok,.nx-pop-done{touch-action:manipulation;}
+  }
+  /* M6/V9：dvh 双写兜底（iOS 15.4+ 用 100dvh，旧版回退上一块 100vh） */
+  @supports (height:100dvh){
+    @media (max-width:719px){ .nx-popover{max-height:100dvh;} }
+  }
+  /* V2：≤480 通栏贴边，消灭两侧露缝 */
+  @media (max-width:480px){
+    .nx-popover{max-width:none;}
+  }
+  /* V12/V7/V8：≤360 超窄屏降级 */
+  @media (max-width:719px) and (max-width:360px){
+    .nx-popover{padding-left:14px;padding-right:14px;}
+    .nx-dial-face{width:200px;height:200px;}
+    .nx-dial-readout{font-size:28px;height:56px;}
+    .nx-cal-today{padding:0 8px;font-size:10px;}
+    .nx-cal-label{font-size:12px;}
+    .nx-cal-nav{width:44px;height:44px;}
+    .nx-btn-ok{width:96px;height:46px;}
+  }
+  /* V9：横屏矮视口降档（层叠最后：与 V12 同命中时取更小值） */
+  @media (max-width:719px) and (max-height:560px){
+    .nx-dial-face{width:176px;height:176px;}
+    .nx-dial-readout{height:48px;font-size:26px;}
+    .nx-cal-cell{height:40px;}
+    .nx-pop-actions{height:48px;margin-top:6px;}
   }
 
   /* ═════════ RM 追加块（4.4 六条 + D7 汇总，全部 !important；WAAPI 短路在 JS 侧） ═════════ */
@@ -2207,6 +2258,7 @@
     nxLayerClose();
     nxLayer.pop = pop;
     nxLayer.trigger = trigger;
+    nxLayer.openedAsMobile = nxIsMobile();           // M6：记录打开时形态，供跨断点判定
     document.body.appendChild(pop);                  // 修正 1：挂 body，position:fixed
     document.body.classList.add('nx-picker-open');   // P1：env 降档 + 网格/光束暂停
     trigger.classList.add('open');
@@ -2225,6 +2277,33 @@
       pop.removeEventListener('focusout', onFocusOut);
     });
     if (nxIsMobile()){
+      // M1：背景滚动锁定（position:fixed + top 备忘；不用 touchmove preventDefault，避免杀日历内部滚动）
+      const scrollMemo = window.scrollY;
+      document.body.style.top = (-scrollMemo) + 'px';
+      document.body.classList.add('nx-scroll-lock');
+      nxLayer.cleanup.push(() => {                   // M1：还原时序 220ms 对齐遮罩淡出（RM 0ms）
+        const D = REDUCED ? 0 : 220;
+        setTimeout(() => {
+          if (nxLayer.pop) return;                   // 已被新弹层接管（picker 切换场景），跳过还原
+          const y = -parseFloat(document.body.style.top || '0') || 0;
+          document.body.classList.remove('nx-scroll-lock');
+          document.body.style.top = '';
+          try { window.scrollTo({ top: y, left: 0, behavior: 'instant' }); }
+          catch(_) { window.scrollTo(0, y); }
+        }, D);
+      });
+      // M6-3：旧 iOS（<15.4）dvh 兜底——visualViewport 变化时钳制弹层高度
+      const vv = window.visualViewport;
+      const onVVResize = () => {
+        if (nxLayer.pop === pop && pop.offsetHeight > window.innerHeight){
+          pop.style.maxHeight = window.innerHeight + 'px';
+        }
+      };
+      if (vv && vv.addEventListener) vv.addEventListener('resize', onVVResize);
+      nxLayer.cleanup.push(() => {
+        pop.style.maxHeight = '';
+        if (vv && vv.removeEventListener) vv.removeEventListener('resize', onVVResize);
+      });
       const mask = document.createElement('div');    // A5 遮罩
       mask.className = 'nx-pop-mask';
       mask.setAttribute('aria-hidden', 'true');
@@ -2254,6 +2333,11 @@
       trigger.classList.remove('open');
       trigger.setAttribute('aria-expanded', 'false');
     }
+    // M5：移动端遮罩/下拉/完成钮路径关闭后焦点还原（pick/confirmDial 的显式 focus 在其后调用，不受影响）
+    if (nxIsMobile() && trigger &&
+        (!document.activeElement || pop.contains(document.activeElement))) {
+      trigger.focus({ preventScroll: true });
+    }
     const finish = () => { if (pop.parentNode) pop.parentNode.removeChild(pop); };
     if (REDUCED) finish();
     else if (nxIsMobile()) nxSheetAnim(pop, false, finish);        // 下滑 200ms
@@ -2261,6 +2345,12 @@
       [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-4px) scale(.97)' }],
       { duration: 140, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = finish;
   }
+  // M6：resize/orientationchange——跨断点直接关闭弹层；桌面重跑 nxPlacePop 重锚
+  window.addEventListener('resize', () => {
+    if (!nxLayer.pop) return;
+    if (nxLayer.openedAsMobile !== nxIsMobile()) { nxLayerClose(); return; }
+    if (!nxLayer.openedAsMobile && !REDUCED) nxPlacePop(nxLayer.pop, nxLayer.trigger);
+  });
   function nxPlacePop(pop, trigger){                 // 修正 1：getBoundingClientRect 锚定 + 右溢翻转
     const r = trigger.getBoundingClientRect();
     const w = pop.offsetWidth, h = pop.offsetHeight;
@@ -2318,21 +2408,28 @@
     handle.addEventListener('pointermove', e => {
       if (!dragging || !nxLayer.pop) return;
       dy = Math.max(0, e.clientY - startY);
-      nxLayer.pop.style.transform = 'translateY(' + dy + 'px)';
+      const mask = document.querySelector('.nx-pop-mask');
+      if (mask) mask.style.opacity = String(Math.max(0, 0.45 * (1 - dy / 240)));   // M3：遮罩跟手淡出（240px 标尺；RM 下 opacity 渐变不在禁用范围，作为替代反馈）
+      if (!REDUCED) nxLayer.pop.style.transform = 'translateY(' + dy + 'px)';      // M7：RM 下跳过无效 transform 写入
     });
     const up = () => {
       if (!dragging) return;
       dragging = false;
+      const mask = document.querySelector('.nx-pop-mask');
       const v = (performance.now() - t0) > 0 ? dy / (performance.now() - t0) : 0;
-      if (dy > 120 || v > 0.5) nxLayerClose();       // 阈值：>120px 或 >0.5px/ms
-      else if (nxLayer.pop){
-        nxLayer.pop.style.transition = 'transform 240ms cubic-bezier(.34,1.56,.64,1)';
-        nxLayer.pop.style.transform = 'translateY(0)';
-        setTimeout(() => { if (nxLayer.pop) nxLayer.pop.style.transition = ''; }, 260);
+      if (dy > 120 || v > 0.5) nxLayerClose();       // 阈值：>120px 或 >0.5px/ms（不变）
+      else {
+        if (mask) mask.style.opacity = '';           // M3：回弹时遮罩平滑恢复 .45（CSS transition 兜底）
+        if (nxLayer.pop && !REDUCED){                // M7：回弹分支 RM 短路
+          nxLayer.pop.style.transition = 'transform 240ms cubic-bezier(.34,1.56,.64,1)';
+          nxLayer.pop.style.transform = 'translateY(0)';
+          setTimeout(() => { if (nxLayer.pop) nxLayer.pop.style.transition = ''; }, 260);
+        }
       }
     };
     handle.addEventListener('pointerup', up);
     handle.addEventListener('pointercancel', up);
+    handle.addEventListener('lostpointercapture', up);   // M3：capture 中途被回收兜底，防 dragging 卡 true
     frag.appendChild(handle);
     return frag;
   }
@@ -2532,7 +2629,11 @@
     });
     renderGrid();                                    // 先渲染再 open：保证定位高度正确
     nxLayerOpen(pop, $('nx-date-trigger'));
-    setTimeout(() => grid.focus(), 0);               // 3.1 焦点入弹层首元素（网格）
+    // M8：移动端初始焦点落「完成」钮（避免触屏画键盘框）；桌面维持网格
+    if (nxIsMobile()){
+      const doneBtn = pop.querySelector('.nx-pop-done');
+      setTimeout(() => { if (doneBtn) doneBtn.focus(); else grid.focus(); }, 0);
+    } else setTimeout(() => grid.focus(), 0);        // 3.1 焦点入弹层首元素（网格）
   }
 
   /* ══════════════════════════════════════════════════════════════
@@ -2696,6 +2797,11 @@
     }
     dialWrap.addEventListener('pointerdown', e => {  // 修正 6：setPointerCapture 防滑出丢失
       if (nowLock) return;
+      // M4：圆外 ~8% 半径守卫——拨盘方盒四角在圆外，点角落不再甩针
+      const r0 = svg.getBoundingClientRect();
+      const ddx = e.clientX - (r0.left + r0.width / 2);
+      const ddy = e.clientY - (r0.top + r0.height / 2);
+      if (Math.hypot(ddx, ddy) > r0.width / 2 * 1.08) return;
       try { dialWrap.setPointerCapture(e.pointerId); } catch(_) {}
       dragging = true;
       handleAngle(angOf(e));
@@ -2787,7 +2893,11 @@
     nxLayer.cleanup.push(() => { dead = true; });    // 弹层销毁即终止 rAF 弹簧动画
     setState(minutes, 'instant', false);
     nxLayerOpen(pop, $('nx-time-trigger'));
-    setTimeout(() => dialWrap.focus(), 0);           // 焦点落 slider
+    // M8：移动端初始焦点落「完成」钮（slider 触屏操作不依赖焦点）；桌面维持 dialWrap
+    if (nxIsMobile()){
+      const doneBtn = pop.querySelector('.nx-pop-done');
+      setTimeout(() => { if (doneBtn) doneBtn.focus(); else dialWrap.focus(); }, 0);
+    } else setTimeout(() => dialWrap.focus(), 0);    // 焦点落 slider
   }
 
   /* ══════════════════════════════════════════════════════════════
